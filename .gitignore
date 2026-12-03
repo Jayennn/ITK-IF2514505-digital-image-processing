@@ -1,0 +1,30 @@
+# --- Environments ---
+.venv/
+venv/
+env/
+ENV/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# --- Jupyter ---
+.ipynb_checkpoints/
+
+# --- Generated outputs / rasters ---
+output/
+*.tif
+*.tiff
+# datasets mentah tetap dilacak walau di atas *.tiff di-ignore
+!datasets/**
+
+# --- OS / editor ---
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
