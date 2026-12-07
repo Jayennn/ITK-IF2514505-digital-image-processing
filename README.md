@@ -39,8 +39,9 @@ Buka `main.ipynb` dengan kernel dari `venv`, lalu jalankan sel dari atas ke bawa
    duplikasi antar-folder, tutupan awan (seluruh AOI dan radius 3,5 km dari kawah), serta matriks 7 pasangan.
    Hasilnya ditulis ke `datasets/audit_kandidat.csv`.
 3. **`Sentinel2Scene`**: memuat band, menyelaraskan resolusi ke B04, dan menyiapkan cloud mask dari SCL.
-4. **Komposit band**: memakai `SCENE_DIR` (default `datasets/Sebelum_Utama`; ganti ke salah satu dari 8 folder final).
-   Hasil 10 kombinasi band disimpan ke `output/band-combination.png`.
+4. **Komposit band**: grid 10 kombinasi band dibuat untuk ke-8 scene (`SCENE_FOLDERS`), masing-masing disimpan ke
+   `output/band-combination_<nama_folder>.png` dengan judul peran dan tanggal akuisisi.
+   `SCENE_DIR` (default `Sebelum_Utama`) menentukan scene aktif untuk analisis satu scene (`scene`, `stack`).
 5. **Indeks spektral**: NDVI, NDBI, MNDWI (masih dikembangkan).
 
 ## Dataset: 1 Utama + 3 Cadangan
