@@ -16,7 +16,7 @@ Gunung Ibu merupakan gunung api aktif tipe stratovolcano di Kabupaten Halmahera 
 
 Arsip lengkap visualisasi lampiran laporan (peta lokasi AOI dan 8 grid kombinasi band) serta cadangan file pendukung tersedia pada tautan Google Drive kelompok berikut:
 
-- **Google Drive Kelompok:** `[ISI_LINK_GOOGLE_DRIVE_KELOMPOK]`
+- **Google Drive Kelompok:** `https://drive.google.com/drive/folders/17BSy2HVY5dx6iPkwHhSPfrp5L0LBYhD8?usp=sharing`
 
 ## Struktur Proyek
 
