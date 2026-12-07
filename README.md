@@ -4,18 +4,33 @@ Tugas besar mata kuliah Pengolahan Citra Digital (IF2514505).
 Proyek ini membandingkan citra Sentinel-2 L2A sebelum dan sesudah aktivitas erupsi Gunung Ibu
 (Kab. Halmahera Barat, Maluku Utara) melalui komposit band, cloud masking, dan indeks spektral (NDVI, NDBI, MNDWI).
 
+## Latar Belakang & Sitasi Kejadian
+
+Gunung Ibu merupakan gunung api aktif tipe stratovolcano di Kabupaten Halmahera Barat, Provinsi Maluku Utara (`1.488° LU, 127.630° BT`). Sepanjang tahun 2026, aktivitas vulkanik Gunung Ibu dipantau secara intensif oleh **Pusat Vulkanologi dan Mitigasi Bencana Geologi (PVMBG), Badan Geologi – Kementerian Energi dan Sumber Daya Mineral (ESDM)** yang mencatat rangkaian erupsi eksplosif dan emisi kolom abu vulkanik di sekitar kawah puncak. Kondisi ini mendorong perlunya pemantauan perubahan tutupan lahan, vegetasi terdampak, serta sebaran material vulkanik menggunakan citra penginderaan jauh multispektral sebelum dan sesudah periode erupsi (September–November 2026).
+
+**Sitasi & Sumber Data:**
+- **Kejadian Erupsi:** Pusat Vulkanologi dan Mitigasi Bencana Geologi (PVMBG), Badan Geologi Kementerian ESDM (2026). *Laporan Aktivitas Gunung Api Ibu (Halmahera Barat, Maluku Utara) melalui MAGMA Indonesia*.
+- **Citra Satelit:** European Space Agency (ESA) / Copernicus Sentinel-2 L2A (2026), diunduh melalui Copernicus Data Space Ecosystem (`Contains modified Copernicus Sentinel data 2026`).
+
+## Tautan Google Drive / Arsip Lampiran
+
+Arsip lengkap visualisasi lampiran laporan (peta lokasi AOI dan 8 grid kombinasi band) serta cadangan file pendukung tersedia pada tautan Google Drive kelompok berikut:
+
+- **Google Drive Kelompok:** `[ISI_LINK_GOOGLE_DRIVE_KELOMPOK]`
+
 ## Struktur Proyek
 
 ```
 .
-├── main.ipynb               # Notebook utama: audit data, pembacaan band, komposit, indeks
+├── main.ipynb               # Notebook utama: audit data, peta AOI, pembacaan band, komposit, indeks
 ├── aoi_gunung_ibu.geojson   # Batas AOI (EPSG:4326), pusat 1.4977, 127.6319
 ├── datasets/
-│   ├── README.md            # Penjelasan band, susunan final, matriks pasangan
-│   ├── audit_kandidat.csv   # Output sel audit di main.ipynb
+│   ├── README.md            # Penjelasan band, metadata lengkap scene, susunan final, matriks pasangan
+│   ├── audit_kandidat.csv   # Output sel audit lengkap di main.ipynb
 │   ├── Sebelum_Utama/       # 2026-09-21  (+ Sebelum_Cadangan1..3)
-│   └── Sesudah_Utama/       # 2026-10-21  (+ Sesudah_Cadangan1..3)
-├── output/                  # Hasil gambar (tidak dilacak git)
+│   ├── Sesudah_Utama/       # 2026-10-21  (+ Sesudah_Cadangan1..3)
+│   └── Landsat_Pembanding/  # Panduan akuisisi 1 pasang pembanding Landsat 8/9 L2SP
+├── output/                  # Hasil gambar: peta_aoi_gunung_ibu.png & 8 band-combination_*.png (tidak dilacak git)
 └── requirements.txt
 ```
 
@@ -35,14 +50,14 @@ Buka `main.ipynb` dengan kernel dari `venv`, lalu jalankan sel dari atas ke bawa
 ## Alur Notebook
 
 1. **Import library**: OpenCV, NumPy, Matplotlib, scikit-image, rasterio.
-2. **Audit Akuisisi Data**: memeriksa 8 folder final, yaitu kelengkapan 8 file, dimensi 1781×1782, CRS EPSG:4326,
-   duplikasi antar-folder, tutupan awan (seluruh AOI dan radius 3,5 km dari kawah), serta matriks 7 pasangan.
+2. **Audit Akuisisi Data**: memeriksa 8 folder final, yaitu kelengkapan 8 file, dimensi 1781×1782, ukuran piksel 10 m (0,01 ha), CRS EPSG:4326, Product ID & jam akuisisi UTC (katalog Copernicus), level pemrosesan Sentinel-2 L2A, duplikasi antar-folder, tutupan awan (seluruh AOI dan radius 3,5 km dari kawah), serta matriks 7 pasangan.
    Hasilnya ditulis ke `datasets/audit_kandidat.csv`.
-3. **`Sentinel2Scene`**: memuat band, menyelaraskan resolusi ke B04, dan menyiapkan cloud mask dari SCL.
-4. **Komposit band**: grid 10 kombinasi band dibuat untuk ke-8 scene (`SCENE_FOLDERS`), masing-masing disimpan ke
-   `output/band-combination_<nama_folder>.png` dengan judul peran dan tanggal akuisisi.
+3. **Peta Lokasi AOI**: memuat `aoi_gunung_ibu.geojson` di atas citra *True Color* `Sesudah_Utama` (21 Okt 2026) lengkap dengan penanda kawah Gunung Ibu (`1.488° LU, 127.630° BT`), grid `EPSG:4326`, *scale bar* (km), dan atribusi Copernicus ke `output/peta_aoi_gunung_ibu.png`.
+4. **`Sentinel2Scene`**: memuat band, menyelaraskan resolusi ke B04, dan menyiapkan cloud mask dari SCL.
+5. **Komposit band**: grid 10 kombinasi band dibuat untuk ke-8 scene (`SCENE_FOLDERS`), masing-masing disimpan ke
+   `output/band-combination_<nama_folder>.png` dengan judul peran, tanggal akuisisi, dan atribusi `"Contains modified Copernicus Sentinel data 2026"`.
    `SCENE_DIR` (default `Sebelum_Utama`) menentukan scene aktif untuk analisis satu scene (`scene`, `stack`).
-5. **Indeks spektral**: NDVI, NDBI, MNDWI (masih dikembangkan).
+6. **Indeks spektral**: NDVI, NDBI, MNDWI (masih dikembangkan).
 
 ## Dataset: 1 Utama + 3 Cadangan
 

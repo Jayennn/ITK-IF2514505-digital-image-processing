@@ -16,13 +16,15 @@ Sebelum ngoding baca dulu ya `README.md` ini. Kita harus mengenali fungsi setiap
 
 | Item | Nilai |
 | --- | --- |
-| Sumber | Sentinel-2 L2A (Copernicus Browser), unduhan GeoTIFF float32 |
+| Sumber & Level Pemrosesan | **Sentinel-2 L2A** (Copernicus Data Space Ecosystem / Browser), unduhan GeoTIFF float32 |
 | AOI | `aoi_gunung_ibu.geojson` (root proyek), Gunung Ibu, Halmahera Barat, Maluku Utara |
 | Bounding box (lon/lat) | 127.5519, 1.4177 – 127.7119, 1.5777 |
-| CRS | EPSG:4326 |
-| Dimensi | 1781 × 1782 piksel (lebar × tinggi), resolusi 0,00009° (~10 m) |
-| Isi tiap folder | 8 file: `B02`, `B03`, `B04`, `B08`, `B11`, `B12`, `Scene_classification_map_`, `True_color` |
-| Pusat kawah untuk audit | lat 1.49, lon 127.63, radius 3,5 km |
+| CRS | `EPSG:4326` |
+| Dimensi | `1781 × 1782` piksel (lebar × tinggi) |
+| Ukuran piksel | `10 m (0,01 ha)` (resolusi spasial ~0,00009°) |
+| Kanal spektral + SCL | 6 kanal spektral (`B02`, `B03`, `B04`, `B08`, `B11`, `B12`) + `SCL` (`Scene_classification_map_`), dilengkapi `True_color` (total 8 file/scene) |
+| Pusat kawah untuk audit | lat 1.49, lon 127.63, radius 3,5 km (titik kawah peta AOI: `1.488° LU, 127.630° BT`) |
+| Pembanding lintas-sensor | Lihat [`datasets/Landsat_Pembanding/README.md`](Landsat_Pembanding/README.md) untuk panduan 1 pasang Landsat 8/9 L2SP |
 
 > **Catatan SCL:** file `Scene_classification_map_` **tidak** berisi kode kelas. Isinya RGB visualisasi (3 band, nilai 0–1).
 > Kelas didapat dengan memetakan warnanya: bayangan awan (100,50,0) = 3, awan sedang (192,192,192) = 8,
@@ -30,23 +32,23 @@ Sebelum ngoding baca dulu ya `README.md` ini. Kita harus mengenali fungsi setiap
 > air (0,0,255) = 6, area gelap (47,47,47) = 2, tak terklasifikasi (128,128,128) = 7.
 > Tutupan awan = kelas 3 + 8 + 9 + 10.
 
-## Susunan Final Dataset (1 Utama + 3 Cadangan)
+## Susunan Final Dataset & Metadata Lengkap Scene (1 Utama + 3 Cadangan)
 
-Hasil sel **Audit Akuisisi Data** di `main.ipynb` (7 Desember 2026). Detailnya ada di `datasets/audit_kandidat.csv`.
-Misi dan baseline diambil dari katalog Copernicus. Metadata GeoTIFF unduhan Browser tidak menyimpan informasi ini.
+Hasil sel **Audit Akuisisi Data** di `main.ipynb` (7 Desember 2026). Detail lengkap tersedia di `datasets/audit_kandidat.csv`.
+Product ID, jam akuisisi UTC, misi, dan baseline diambil dari katalog Copernicus Data Space (tile `T52NCG`, orbit relatif `R117`), karena ekspor GeoTIFF Copernicus Browser hanya menyertakan rentang tanggal pada nama dasar file.
 
-| Folder | Kelompok | Tanggal | Misi | Baseline | File | Awan AOI | Awan radius 3,5 km | Status audit |
-| --- | --- | --- | --- | --- | ---: | ---: | ---: | --- |
-| `Sebelum_Utama` | Sebelum | 2026-09-21 | S2C | N0512 | 8 | 69,87% | 80,49% | Lengkap, awan kawah > 20% |
-| `Sebelum_Cadangan1` | Sebelum | 2026-09-26 | S2B | N0513 | 8 | 49,86% | 74,90% | Lengkap, awan kawah > 20% |
-| `Sebelum_Cadangan2` | Sebelum | 2026-09-06 | S2B | N0512 | 8 | 7,96% | 18,07% | Lengkap |
-| `Sebelum_Cadangan3` | Sebelum | 2026-08-22 | S2C | N0512 | 8 | 16,35% | 14,34% | Lengkap |
-| `Sesudah_Utama` | Sesudah | 2026-10-21 | S2C | N0513 | 8 | 2,86% | 11,94% | Lengkap |
-| `Sesudah_Cadangan1` | Sesudah | 2026-11-30 | S2C | N0513 | 8 | 40,72% | 55,42% | Lengkap, awan kawah > 20% |
-| `Sesudah_Cadangan2` | Sesudah | 2026-10-26 | S2B | N0513 | 8 | 28,39% | 59,39% | Lengkap, awan kawah > 20% |
-| `Sesudah_Cadangan3` | Sesudah | 2026-11-10 | S2C | N0513 | 8 | 53,22% | 82,86% | Lengkap, awan kawah > 20% |
+| Folder | Kelompok | Tanggal | Jam UTC | Misi | Baseline | Product ID (Copernicus `.SAFE`) | Level | Kanal Spektral + SCL | Dimensi | Piksel | CRS | Awan AOI | Awan R3,5 km | Status audit |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | ---: | ---: | --- |
+| `Sebelum_Utama` | Sebelum | 2026-09-21 | 01:54:01 UTC | S2C | N0512 | `S2C_MSIL2A_20260921T015401_N0512_R117_T52NCG_20260921T054819.SAFE` | Sentinel-2 L2A | `B02, B03, B04, B08, B11, B12, SCL` | 1781×1782 | 10 m (0,01 ha) | EPSG:4326 | 69,87% | 80,49% | Lengkap, awan kawah > 20% |
+| `Sebelum_Cadangan1` | Sebelum | 2026-09-26 | 01:53:59 UTC | S2B | N0513 | `S2B_MSIL2A_20260926T015359_N0513_R117_T52NCG_20260926T044215.SAFE` | Sentinel-2 L2A | `B02, B03, B04, B08, B11, B12, SCL` | 1781×1782 | 10 m (0,01 ha) | EPSG:4326 | 49,86% | 74,90% | Lengkap, awan kawah > 20% |
+| `Sebelum_Cadangan2` | Sebelum | 2026-09-06 | 01:53:59 UTC | S2B | N0512 | `S2B_MSIL2A_20260906T015359_N0512_R117_T52NCG_20260906T044739.SAFE` | Sentinel-2 L2A | `B02, B03, B04, B08, B11, B12, SCL` | 1781×1782 | 10 m (0,01 ha) | EPSG:4326 | 7,96% | 18,07% | Lengkap |
+| `Sebelum_Cadangan3` | Sebelum | 2026-08-22 | 01:54:01 UTC | S2C | N0512 | `S2C_MSIL2A_20260822T015401_N0512_R117_T52NCG_20260822T054809.SAFE` | Sentinel-2 L2A | `B02, B03, B04, B08, B11, B12, SCL` | 1781×1782 | 10 m (0,01 ha) | EPSG:4326 | 16,35% | 14,34% | Lengkap |
+| `Sesudah_Utama` | Sesudah | 2026-10-21 | 01:54:01 UTC | S2C | N0513 | `S2C_MSIL2A_20261021T015401_N0513_R117_T52NCG_20261021T054755.SAFE` | Sentinel-2 L2A | `B02, B03, B04, B08, B11, B12, SCL` | 1781×1782 | 10 m (0,01 ha) | EPSG:4326 | 2,86% | 11,94% | Lengkap |
+| `Sesudah_Cadangan1` | Sesudah | 2026-11-30 | 01:56:21 UTC | S2C | N0513 | `S2C_MSIL2A_20261130T015621_N0513_R117_T52NCG_20261130T053303.SAFE` | Sentinel-2 L2A | `B02, B03, B04, B08, B11, B12, SCL` | 1781×1782 | 10 m (0,01 ha) | EPSG:4326 | 40,72% | 55,42% | Lengkap, awan kawah > 20% |
+| `Sesudah_Cadangan2` | Sesudah | 2026-10-26 | 01:53:59 UTC | S2B | N0513 | `S2B_MSIL2A_20261026T015359_N0513_R117_T52NCG_20261026T043733.SAFE` | Sentinel-2 L2A | `B02, B03, B04, B08, B11, B12, SCL` | 1781×1782 | 10 m (0,01 ha) | EPSG:4326 | 28,39% | 59,39% | Lengkap, awan kawah > 20% |
+| `Sesudah_Cadangan3` | Sesudah | 2026-11-10 | 01:56:21 UTC | S2C | N0513 | `S2C_MSIL2A_20261110T015621_N0513_R117_T52NCG_20261110T054604.SAFE` | Sentinel-2 L2A | `B02, B03, B04, B08, B11, B12, SCL` | 1781×1782 | 10 m (0,01 ha) | EPSG:4326 | 53,22% | 82,86% | Lengkap, awan kawah > 20% |
 
-Kedelapan folder lengkap 8 file, berdimensi 1781×1782, ber-CRS EPSG:4326, dan tidak ada file kembar antar-folder.
+Kedelapan folder lengkap 8 file (`nama_dasar_file`: `<YYYY-MM-DD>-00_00_<YYYY-MM-DD>-23_59_Sentinel-2_L2A`), berdimensi `1781×1782`, ukuran piksel `10 m (0,01 ha)`, ber-CRS `EPSG:4326`, dan tidak ada file kembar antar-folder.
 
 Asal file:
 
