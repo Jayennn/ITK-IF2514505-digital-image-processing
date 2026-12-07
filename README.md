@@ -1,0 +1,71 @@
+# Analisis Perubahan Lahan Gunung Ibu dengan Citra Sentinel-2
+
+Tugas besar mata kuliah Pengolahan Citra Digital (IF2514505).
+Proyek ini membandingkan citra Sentinel-2 L2A sebelum dan sesudah aktivitas erupsi Gunung Ibu
+(Kab. Halmahera Barat, Maluku Utara) melalui komposit band, cloud masking, dan indeks spektral (NDVI, NDBI, MNDWI).
+
+## Struktur Proyek
+
+```
+.
+├── main.ipynb               # Notebook utama: audit data, pembacaan band, komposit, indeks
+├── aoi_gunung_ibu.geojson   # Batas AOI (EPSG:4326), pusat 1.4977, 127.6319
+├── datasets/
+│   ├── README.md            # Penjelasan band, susunan final, matriks pasangan
+│   ├── audit_kandidat.csv   # Output sel audit di main.ipynb
+│   ├── Sebelum_Utama/       # 2026-09-21  (+ Sebelum_Cadangan1..3)
+│   └── Sesudah_Utama/       # 2026-10-21  (+ Sesudah_Cadangan1..3)
+├── output/                  # Hasil gambar (tidak dilacak git)
+└── requirements.txt
+```
+
+Setiap folder scene berisi 8 GeoTIFF: `B02`, `B03`, `B04`, `B08`, `B11`, `B12`, `Scene_classification_map_` (SCL) dan `True_color`.
+Penjelasan band dan hasil audit ada di [`datasets/README.md`](datasets/README.md).
+
+## Instalasi
+
+```powershell
+python -m venv venv
+venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+Buka `main.ipynb` dengan kernel dari `venv`, lalu jalankan sel dari atas ke bawah.
+
+## Alur Notebook
+
+1. **Import library**: OpenCV, NumPy, Matplotlib, scikit-image, rasterio.
+2. **Audit Akuisisi Data**: memeriksa 8 folder final, yaitu kelengkapan 8 file, dimensi 1781×1782, CRS EPSG:4326,
+   duplikasi antar-folder, tutupan awan (seluruh AOI dan radius 3,5 km dari kawah), serta matriks 7 pasangan.
+   Hasilnya ditulis ke `datasets/audit_kandidat.csv`.
+3. **`Sentinel2Scene`**: memuat band, menyelaraskan resolusi ke B04, dan menyiapkan cloud mask dari SCL.
+4. **Komposit band**: memakai `SCENE_DIR` (default `datasets/Sebelum_Utama`; ganti ke salah satu dari 8 folder final).
+   Hasil 10 kombinasi band disimpan ke `output/band-combination.png`.
+5. **Indeks spektral**: NDVI, NDBI, MNDWI (masih dikembangkan).
+
+## Dataset: 1 Utama + 3 Cadangan
+
+| Folder | Tanggal | Misi | Baseline | Awan AOI | Awan radius 3,5 km |
+| --- | --- | --- | --- | ---: | ---: |
+| `Sebelum_Utama` | 2026-09-21 | S2C | N0512 | 69,87% | 80,49% |
+| `Sebelum_Cadangan1` | 2026-09-26 | S2B | N0513 | 49,86% | 74,90% |
+| `Sebelum_Cadangan2` | 2026-09-06 | S2B | N0512 | 7,96% | 18,07% |
+| `Sebelum_Cadangan3` | 2026-08-22 | S2C | N0512 | 16,35% | 14,34% |
+| `Sesudah_Utama` | 2026-10-21 | S2C | N0513 | 2,86% | 11,94% |
+| `Sesudah_Cadangan1` | 2026-11-30 | S2C | N0513 | 40,72% | 55,42% |
+| `Sesudah_Cadangan2` | 2026-10-26 | S2B | N0513 | 28,39% | 59,39% |
+| `Sesudah_Cadangan3` | 2026-11-10 | S2C | N0513 | 53,22% | 82,86% |
+
+**7 pasangan perbandingan, semuanya ≤ 120 hari:**
+
+| Pasangan | Sebelum | Sesudah | Selisih |
+| --- | --- | --- | ---: |
+| P1 | `Sebelum_Utama` | `Sesudah_Utama` | 30 hari |
+| P2 | `Sebelum_Utama` | `Sesudah_Cadangan1` | 70 hari |
+| P3 | `Sebelum_Utama` | `Sesudah_Cadangan2` | 35 hari |
+| P4 | `Sebelum_Utama` | `Sesudah_Cadangan3` | 50 hari |
+| P5 | `Sebelum_Cadangan1` | `Sesudah_Utama` | 25 hari |
+| P6 | `Sebelum_Cadangan2` | `Sesudah_Utama` | 45 hari |
+| P7 | `Sebelum_Cadangan3` | `Sesudah_Utama` | 60 hari |
+
+Detail lengkap dan catatan awan ada di [`datasets/README.md`](datasets/README.md).
