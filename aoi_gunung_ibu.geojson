@@ -7,8 +7,8 @@
       "properties": {
         "name": "AOI Gunung Ibu",
         "location": "Gunung Ibu, Kab. Halmahera Barat, Maluku Utara",
-        "center_lat": 1.4977,
-        "center_lon": 127.6319,
+        "center_lat": 1.494967,
+        "center_lon": 127.63281,
         "crs": "EPSG:4326"
       },
       "geometry": {

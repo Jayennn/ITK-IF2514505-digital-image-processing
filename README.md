@@ -1,108 +1,97 @@
-# Analisis Perubahan Lahan Gunung Ibu dengan Citra Sentinel-2
+# Mount Ibu Land-Change Analysis with Sentinel-2
 
-Tugas besar mata kuliah Pengolahan Citra Digital (IF2514505).
-Proyek ini membandingkan citra Sentinel-2 L2A sebelum dan sesudah aktivitas erupsi Gunung Ibu
-(Kab. Halmahera Barat, Maluku Utara) melalui komposit band, cloud masking, dan indeks spektral (NDVI, NDBI, MNDWI).
+## 1. Project Overview
 
-## Latar Belakang & Sitasi Kejadian
+This project measures vegetation change and short-wave infrared (SWIR) anomalies around Mount Ibu. The analysis compares Sentinel-2 L2A scenes from before and after the 2026 eruption sequence.
 
-Gunung Ibu merupakan gunung api aktif tipe stratovolcano di Kabupaten Halmahera Barat, Provinsi Maluku Utara (`1.488° LU, 127.630° BT`). Sepanjang tahun 2026, aktivitas vulkanik Gunung Ibu dipantau secara intensif oleh **Pusat Vulkanologi dan Mitigasi Bencana Geologi (PVMBG), Badan Geologi – Kementerian Energi dan Sumber Daya Mineral (ESDM)** yang mencatat rangkaian erupsi eksplosif dan emisi kolom abu vulkanik di sekitar kawah puncak. Kondisi ini mendorong perlunya pemantauan perubahan tutupan lahan, vegetasi terdampak, serta sebaran material vulkanik menggunakan citra penginderaan jauh multispektral sebelum dan sesudah periode erupsi (September–November 2026).
+The project answers four questions:
 
-**Sitasi & Sumber Data:**
-- **Kejadian Erupsi:** Pusat Vulkanologi dan Mitigasi Bencana Geologi (PVMBG), Badan Geologi Kementerian ESDM (2026). *Laporan Aktivitas Gunung Api Ibu (Halmahera Barat, Maluku Utara) melalui MAGMA Indonesia*.
-- **Citra Satelit:** European Space Agency (ESA) / Copernicus Sentinel-2 L2A (2026), diunduh melalui Copernicus Data Space Ecosystem (`Contains modified Copernicus Sentinel data 2026`).
+- How much vegetation does the eruption damage?
+- Does the damage concentrate near the crater?
+- Do the damage patches have a preferred orientation?
+- Do SWIR thermal anomalies appear near the crater?
 
-## Tautan Google Drive / Arsip Lampiran
+**Study area.** Mount Ibu is a stratovolcano in West Halmahera Regency, North Maluku, Indonesia. The crater reference point is `1.49496° N, 127.63281° E`. The area of interest (AOI) spans `127.5519° E–127.7119° E` and `1.4177° N–1.5777° N`.
 
-Arsip lengkap visualisasi lampiran laporan (peta lokasi AOI dan 8 grid kombinasi band) serta cadangan file pendukung tersedia pada tautan Google Drive kelompok berikut:
+**Data source.** The project uses Sentinel-2 L2A surface-reflectance products. Each scene provides six spectral bands (`B02`, `B03`, `B04`, `B08`, `B11`, `B12`), the Scene Classification Layer (SCL), and a true-colour image. The pixel size is 10 m. The coordinate reference system is WGS 84 (`EPSG:4326`).
 
-- **Google Drive Kelompok:** `https://drive.google.com/drive/folders/17BSy2HVY5dx6iPkwHhSPfrp5L0LBYhD8?usp=sharing`
+**Attribution.** `Contains modified Copernicus Sentinel data 2026`
 
-## Struktur Proyek
+## 2. Repository and Module Structure
 
-```
-.
-├── main.ipynb               # Notebook utama: audit data, peta AOI, pembacaan band, komposit, indeks
-├── aoi_gunung_ibu.geojson   # Batas AOI (EPSG:4326), pusat 1.4977, 127.6319
-├── datasets/
-│   ├── README.md            # Penjelasan band, metadata lengkap scene, susunan final, matriks pasangan
-│   ├── audit_kandidat.csv   # Output sel audit lengkap di main.ipynb
-│   ├── Sebelum_Utama/       # 2026-09-21  (+ Sebelum_Cadangan1..3)
-│   ├── Sesudah_Utama/       # 2026-10-21  (+ Sesudah_Cadangan1..3)
-│   └── Landsat_Pembanding/  # Panduan akuisisi 1 pasang pembanding Landsat 8/9 L2SP
-├── output/                  # Hasil gambar: peta_aoi_gunung_ibu.png & 8 band-combination_*.png (tidak dilacak git)
-└── requirements.txt
-```
+| Path | Purpose |
+| --- | --- |
+| `main.ipynb` | Runs the full workflow from data audit to final archive. |
+| `datasets/` | Stores eight scene folders. Each folder holds eight GeoTIFF files. |
+| `datasets/README.md` | Documents the bands, scene metadata, and comparison pairs. |
+| `aoi_gunung_ibu.geojson` | Defines the AOI boundary in `EPSG:4326`. |
+| `utils/config.py` | Defines paths, scene metadata, crater coordinates, and thresholds. |
+| `utils/raster.py` | Reads GeoTIFF files and aligns them to one reference grid. |
+| `utils/masking.py` | Decodes SCL colours and builds the cloud mask. |
+| `utils/s2scene.py` | Provides the scene facade and dataset audit tables. |
+| `utils/composites.py` | Renders percentile-stretched RGB composites. |
+| `utils/spatial.py` | Computes geodesic pixel area, crater distance, and bearing. |
+| `utils/vegetation.py` | Runs PIF normalization, NDVI change, Otsu segmentation, and damage analysis. |
+| `utils/patches.py` | Extracts damage patches and tests the crater-radius hypothesis. |
+| `utils/swir.py` | Detects B12 thermal anomalies and cluster geometry. |
+| `utils/plotting.py` | Builds every PNG figure. |
+| `utils/reporting.py` | Writes the summary table, the final NPZ archive, and the output tree. |
+| `output/` | Holds all generated tables, figures, and arrays. |
+| `output/README.md` | Maps every output file by stage and type. |
+| `docs/` | Holds report drafts. |
 
-Setiap folder scene berisi 8 GeoTIFF: `B02`, `B03`, `B04`, `B08`, `B11`, `B12`, `Scene_classification_map_` (SCL) dan `True_color`.
-Penjelasan band dan hasil audit ada di [`datasets/README.md`](datasets/README.md).
+## 3. How to Run
 
-## Instalasi
+1. Open a terminal in the project root.
+2. Create the virtual environment: `python -m venv .venv`.
+3. Activate the environment on Linux or macOS: `source .venv/bin/activate`.
+4. Activate the environment on Windows: `.venv\Scripts\activate`.
+5. Install the dependencies: `pip install -r requirements.txt`.
+6. Start Jupyter Lab: `jupyter lab main.ipynb`.
+7. Select the `.venv` kernel.
+8. Run all cells from top to bottom.
 
-```powershell
-python -m venv venv
-venv\Scripts\activate
-pip install -r requirements.txt
-```
+The notebook clears flat files in `output/` at the start. It then regenerates every table, figure, and array. Run the complete notebook to keep the outputs consistent.
 
-Buka `main.ipynb` dengan kernel dari `venv`, lalu jalankan sel dari atas ke bawah.
+Caution: the cleanup step also removes `output/README.md`. Keep a copy outside `output/` before a full run. The subfolder README files stay in place.
 
-## Alur Notebook
+Optional: the `.envrc` file activates `.venv` on directory entry. Run `direnv allow .` once to enable it.
 
-1. **Import library**: OpenCV, NumPy, Matplotlib, scikit-image, rasterio.
-2. **Audit Akuisisi Data**: memeriksa 8 folder final, yaitu kelengkapan 8 file, dimensi 1781×1782, ukuran piksel 10 m (0,01 ha), CRS EPSG:4326, Product ID & jam akuisisi UTC (katalog Copernicus), level pemrosesan Sentinel-2 L2A, duplikasi antar-folder, tutupan awan (seluruh AOI dan radius 3,5 km dari kawah), serta matriks 7 pasangan.
-   Hasilnya ditulis ke `datasets/audit_kandidat.csv`.
-3. **Peta Lokasi AOI**: memuat `aoi_gunung_ibu.geojson` di atas citra *True Color* `Sesudah_Utama` (21 Okt 2026) lengkap dengan penanda kawah Gunung Ibu (`1.488° LU, 127.630° BT`), grid `EPSG:4326`, *scale bar* (km), dan atribusi Copernicus ke `output/peta_aoi_gunung_ibu.png`.
-4. **`Sentinel2Scene`**: memuat band, menyelaraskan resolusi ke B04, serta menyediakan `cloud_mask` (dilasi 1 piksel dari SCL), `apply_cloud_mask()`, dan `clean_stack()`.
-5. **Komposit band**: grid 10 kombinasi band dibuat untuk ke-8 scene (`SCENE_FOLDERS`), masing-masing disimpan ke
-   `output/band-combination_<nama_folder>.png` dengan judul peran, tanggal akuisisi, dan atribusi `"Contains modified Copernicus Sentinel data 2026"`.
-   `SCENE_DIR` (default `Sebelum_Utama`) menentukan scene aktif untuk analisis satu scene (`scene`, `stack`).
-6. **Eksplorasi Dataset (Tahap 2)**: statistik deskriptif 6 kanal pada **P6** & **P7** (`output/statistik_kanal_eksplorasi.csv`), audit piksel NoData/`<= 0` & kelas SCL pada 8 scene, serta 3 grafik (`output/eksplorasi_1_histogram_kanal.png`, `output/eksplorasi_2_komposisi_scl_awan.png`, `output/eksplorasi_3_perbandingan_visual_p6_p7.png`).
-7. **Prapemrosesan (Tahap 3)**: verifikasi presisi AOI & skala BOA L2A, cloud masking SCL + dilasi 1 piksel, normalisasi radiometrik antarwaktu berbasis regresi linear *Pseudo-Invariant Features* (PIF) untuk **P6** & **P7**, serta bukti visual `output/prapemrosesan_before_after.png`.
-8. **Indeks Spektral & Anomali Panas SWIR (Tahap 4 Bagian 1)**: menghitung `NDVI`, `NDBI`, `MNDWI`, `ΔNDVI`, `ΔNDBI`, metrik SWIR (`B12 - B11`, `B12 / B11`, kandidat anomali `B12 > 0,5`), menghasilkan `output/peta_indeks_ndvi_ndbi_mndwi.png` dan `output/peta_anomali_panas_swir.png`, serta mengekspor array bersih ke `output/indeks_siap_segmentasi_p6_p7.npz`.
+## 4. Analysis Workflow
 
-## Struktur Array Siap Segmentasi (`output/indeks_siap_segmentasi_p6_p7.npz`)
+The notebook processes the data in six stages. Each stage writes files with a matching numeric prefix.
 
-Untuk melanjutkan ke **Tahap 4 (Bagian 2: Segmentasi Otsu, Morfologi & Ekstraksi Fitur)**, jalankan `main.ipynb` hingga sel terakhir untuk menghasilkan `output/indeks_siap_segmentasi_p6_p7.npz` (~179 MB). Seluruh array spasial berdimensi `(1782, 1781)` (`CRS = EPSG:4326`, nilai tak valid/awan/bayangan bertanda `np.nan`):
-
-| Kelompok Kunci | Nama Kunci | Tipe | Keterangan |
+| Stage | Name | Main input | Main output |
 | --- | --- | --- | --- |
-| Indeks P6 (Utama) | `NDVI_before`, `NDVI_after`, `dNDVI`, `NDBI_before`, `NDBI_after`, `dNDBI`, `MNDWI_after`, `MNDWI_before_p6` | `float32` | Indeks bersih & ter-normalisasi PIF untuk **P6** (`6 Sep → 21 Okt`) |
-| Indeks P7 (Pembanding) | `NDVI_before_p7`, `dNDVI_p7`, `NDBI_before_p7`, `dNDBI_p7`, `MNDWI_before_p7` | `float32` | Indeks bersih & ter-normalisasi PIF untuk **P7** (`22 Agu → 21 Okt`) |
-| Kanal & Metrik SWIR | `B12_before`, `B12_after`, `SWIR_diff_after`, `SWIR_diff_before_p6`, `SWIR_ratio_after`, `B12_before_p7`, `SWIR_diff_before_p7` | `float32` | Reflektans `B12`, selisih `B12 - B11`, dan rasio `B12 / B11` |
-| Mask Boolean | `valid_mask_p6`, `valid_mask_p7`, `mask_radius_35km` | `bool` | `True` = piksel bersih bersama / dalam radius `3,5 km` dari kawah |
-| Metadata Geospasial | `transform` (`float64[6]`), `crs` (`"EPSG:4326"`), `bounds` (`[left, bottom, right, top]`), `pixel_area_ha`, `crater_lat`, `crater_lon`, `radius_m` | `float64`/`str` | Parameter transformasi afine, luas efektif `~0,00993 ha/piksel`, dan koordinat kawah (`1.488, 127.630`) |
+| `00` | Data audit and exploration | Raw scenes and AOI | Dataset tables, AOI map, band composites, exploration figures |
+| `01` | Cloud audit and pair gate | SCL maps | Cloud table, pair gate table, SCL verification figure |
+| `02` | Vegetation loss | Primary pair and sensitivity pair | PIF tables, Otsu tables, area tables, damage maps |
+| `03` | Patch geometry and radius test | Damage masks | Patch tables, geometry summary, hypothesis table, patch figure |
+| `04` | SWIR thermal anomalies | B11 and B12 bands | Per-date SWIR tables, cluster table, SWIR figures |
+| `05` | Consolidation | All stage results | Summary CSV and NPZ archive |
 
-```python
-import numpy as np
-data = np.load("output/indeks_siap_segmentasi_p6_p7.npz")
-dndvi = data["dNDVI"]               # siap untuk Otsu pada piksel data["valid_mask_p6"]
-px_ha = float(data["pixel_area_ha"])
-```
+**Primary pair (P6).** `2026-09-06_alternate2` to `2026-10-21_primary`, 45 days.
 
-## Dataset: 1 Utama + 3 Cadangan
+**Sensitivity pair (P7).** `2026-08-22_alternate3` to `2026-10-21_primary`, 60 days.
 
-| Folder | Tanggal | Misi | Baseline | Awan AOI | Awan radius 3,5 km |
-| --- | --- | --- | --- | ---: | ---: |
-| `Sebelum_Utama` | 2026-09-21 | S2C | N0512 | 69,87% | 80,49% |
-| `Sebelum_Cadangan1` | 2026-09-26 | S2B | N0513 | 49,86% | 74,90% |
-| `Sebelum_Cadangan2` | 2026-09-06 | S2B | N0512 | 7,96% | 18,07% |
-| `Sebelum_Cadangan3` | 2026-08-22 | S2C | N0512 | 16,35% | 14,34% |
-| `Sesudah_Utama` | 2026-10-21 | S2C | N0513 | 2,86% | 11,94% |
-| `Sesudah_Cadangan1` | 2026-11-30 | S2C | N0513 | 40,72% | 55,42% |
-| `Sesudah_Cadangan2` | 2026-10-26 | S2B | N0513 | 28,39% | 59,39% |
-| `Sesudah_Cadangan3` | 2026-11-10 | S2C | N0513 | 53,22% | 82,86% |
+Both pairs pass the cloud gate. The gate requires cloud cover at or below 20% within 3.5 km of the crater. The gate also requires a scene interval of at most 120 days.
 
-**7 pasangan perbandingan, semuanya ≤ 120 hari:**
+**Sign convention.** `dNDVI = NDVI_before - NDVI_after`. A positive value means vegetation loss. A negative value means vegetation gain.
 
-| Pasangan | Sebelum | Sesudah | Selisih |
-| --- | --- | --- | ---: |
-| P1 | `Sebelum_Utama` | `Sesudah_Utama` | 30 hari |
-| P2 | `Sebelum_Utama` | `Sesudah_Cadangan1` | 70 hari |
-| P3 | `Sebelum_Utama` | `Sesudah_Cadangan2` | 35 hari |
-| P4 | `Sebelum_Utama` | `Sesudah_Cadangan3` | 50 hari |
-| P5 | `Sebelum_Cadangan1` | `Sesudah_Utama` | 25 hari |
-| P6 | `Sebelum_Cadangan2` | `Sesudah_Utama` | 45 hari |
-| P7 | `Sebelum_Cadangan3` | `Sesudah_Utama` | 60 hari |
+## 5. Output Directory Guide
 
-Detail lengkap dan catatan awan ada di [`datasets/README.md`](datasets/README.md).
+`output/` contains 43 generated data files in three subfolders.
+
+| Subfolder | Content | Count | Documentation |
+| --- | --- | ---: | --- |
+| `output/tables/` | CSV tables with statistics and test results | 20 | [`output/tables/README.md`](output/tables/README.md) |
+| `output/figures/` | PNG maps, panels, and charts | 22 | [`output/figures/README.md`](output/figures/README.md) |
+| `output/arrays/` | One compressed NumPy archive | 1 | [`output/arrays/README.md`](output/arrays/README.md) |
+
+The filename prefix gives the stage: `00_` to `05_`. A file with prefix `02_` belongs to the vegetation-loss stage. A file with prefix `05_` belongs to the consolidation stage.
+
+`00_` covers the audit and exploration stage. The remaining prefixes follow the analysis order.
+
+## 6. Detailed Output Documentation
+
+Read [`output/README.md`](output/README.md) for the file index and the stage map. Each subfolder README gives the purpose and content of every file, plus reading guidance for figures and arrays.

@@ -1,4 +1,4 @@
-# Pembanding Landsat 8/9 Collection 2 Level-2 (`L2SP`)
+# `landsat_comparison` — Pembanding Landsat 8/9 Collection 2 Level-2 (`L2SP`)
 
 Folder ini disiapkan untuk menampung **1 pasang citra Landsat 8/9 OLI/TIRS Collection 2 Level-2 (`L2SP`, Surface Reflectance)** sebagai data pembanding lintas-sensor terhadap rangkaian citra utama Sentinel-2 L2A Gunung Ibu.
 
@@ -16,8 +16,8 @@ Folder ini disiapkan untuk menampung **1 pasang citra Landsat 8/9 OLI/TIRS Colle
 
 | Kelompok | Target Utama | Rentang Tanggal Kandidat | Keterangan |
 | --- | --- | --- | --- |
-| `Sebelum` | Mendekati `2026-09-21` | `2026-08-22` s.d. `2026-09-26` | Pilih 1 scene paling bebas awan di sekitar kawah (WRS-2 Path/Row mencakup Halmahera Barat) |
-| `Sesudah` | Mendekati `2026-10-21` | `2026-10-21` s.d. `2026-11-30` | Pilih 1 scene paling bebas awan dengan selisih ≤ 120 hari dari pasangan `Sebelum` |
+| `before` | Mendekati `2026-09-21` | `2026-08-22` s.d. `2026-09-26` | Pilih 1 scene paling bebas awan di sekitar kawah (WRS-2 Path/Row mencakup Halmahera Barat) |
+| `after` | Mendekati `2026-10-21` | `2026-10-21` s.d. `2026-11-30` | Pilih 1 scene paling bebas awan dengan selisih ≤ 120 hari dari pasangan `Sebelum` |
 
 ## Sumber Unduhan & Kanal yang Diperlukan
 
@@ -31,10 +31,10 @@ Unduh produk **Landsat 8/9 OLI/TIRS C2 L2 (`L2SP`)** melalui [USGS EarthExplorer
 ## Rencana Struktur Penempatan File
 
 ```text
-datasets/Landsat_Pembanding/
+datasets/landsat_comparison/
 ├── README.md
-├── Sebelum/    # Letakkan file GeoTIFF Landsat 8/9 L2SP sebelum erupsi di sini
-└── Sesudah/    # Letakkan file GeoTIFF Landsat 8/9 L2SP sesudah erupsi di sini
+├── before/     # Letakkan file GeoTIFF Landsat 8/9 L2SP sebelum erupsi di sini
+└── after/      # Letakkan file GeoTIFF Landsat 8/9 L2SP sesudah erupsi di sini
 ```
 
-> Catatan: `.gitignore` proyek mengabaikan `*.tif` dan `*.tiff` di luar pengecualian `!datasets/**`, sehingga jika folder `Sebelum/` dan `Sesudah/` diisi file GeoTIFF mentah, pastikan ukuran file tetap dalam batas repositori Git atau simpan arsip mentahnya di Google Drive kelompok.
+> Catatan: `.gitignore` proyek mengabaikan `*.tif` dan `*.tiff` di luar pengecualian `!datasets/**`, sehingga jika folder `before/` dan `after/` diisi file GeoTIFF mentah, pastikan ukuran file tetap dalam batas repositori Git atau simpan arsip mentahnya di Google Drive kelompok.
