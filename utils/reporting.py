@@ -126,6 +126,11 @@ def write_final_npz(
         radius_35km = float(archive["radius_35km"])
         otsu_threshold = float(archive["otsu_threshold"])
         otsu_effective = float(archive["otsu_threshold_effective"])
+        comp_keys = {
+            key: archive[key].copy()
+            for key in ("NDBI_before", "NDBI_after", "dNDBI", "MNDWI_before", "MNDWI_after", "dMNDWI")
+            if key in archive
+        }
 
     payload = dict(
         NDVI_before=ndvi_before,
@@ -147,6 +152,7 @@ def write_final_npz(
         otsu_threshold_effective_p6=np.array(otsu_effective),
         pair_ids=np.array(["P6", "P7"]),
         convention=np.array("dNDVI = NDVI_before - NDVI_after"),
+        **comp_keys,
     )
     for date, mask in hot_masks.items():
         payload[f"hot_raw_{date.replace('-', '')}"] = mask

@@ -310,6 +310,40 @@ def plot_damage_verification(
     return _save(fig, f"02_vegetation_damage_map{suffix}.png")
 
 
+def plot_spectral_indices(
+    pair_id: str,
+    ndvi_before: np.ndarray,
+    ndvi_after: np.ndarray,
+    dndvi: np.ndarray,
+    comp: dict[str, np.ndarray],
+    extent: list[float],
+    suffix: str,
+) -> Path:
+    """Save the complementary NDVI, NDBI, and MNDWI comparison panel."""
+    fig, axes = plt.subplots(2, 3, figsize=(18, 11.5))
+    panels = [
+        (axes[0, 0], ndvi_after, "NDVI after", "RdYlGn", -0.2, 0.85),
+        (axes[1, 0], dndvi, "dNDVI (before - after)", "RdBu", -0.5, 0.5),
+        (axes[0, 1], comp["ndbi_after"], "NDBI after", "YlOrBr", -0.5, 0.5),
+        (axes[1, 1], comp["dndbi"], "dNDBI (after - before)", "PuOr_r", -0.4, 0.4),
+        (axes[0, 2], comp["mndwi_after"], "MNDWI after", "BrBG", -0.6, 0.6),
+        (axes[1, 2], comp["dmndwi"], "dMNDWI (after - before)", "BrBG", -0.4, 0.4),
+    ]
+    for ax, array, title, cmap, vmin, vmax in panels:
+        image = ax.imshow(array, extent=extent, origin="upper", cmap=cmap, vmin=vmin, vmax=vmax)
+        ax.set_title(title, fontsize=11, fontweight="bold")
+        ax.set_xticks([])
+        ax.set_yticks([])
+        draw_crater_rings(ax)
+        fig.colorbar(image, ax=ax, fraction=0.046, pad=0.02)
+
+    axes[0, 0].legend(loc="lower right", fontsize=8)
+    fig.suptitle(f"Spectral indices (NDVI, NDBI, MNDWI) — {pair_id}", fontsize=15, fontweight="bold")
+    fig.text(0.99, 0.01, CFG.ATTRIBUTION, ha="right", va="bottom", fontsize=9.5, color="#333333")
+    fig.tight_layout(rect=[0, 0.03, 1, 0.94])
+    return _save(fig, f"02_spectral_indices{suffix}.png")
+
+
 def plot_patch_geometry(
     pair_id: str,
     damage: np.ndarray,

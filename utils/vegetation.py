@@ -141,6 +141,74 @@ def compute_indices(
     return ndvi_before, ndvi_after, dndvi, vegetation
 
 
+def compute_complementary_indices(
+    stack_before: np.ndarray,
+    stack_after: np.ndarray,
+    valid_pair: np.ndarray,
+) -> dict[str, np.ndarray]:
+    """Compute NDBI and MNDWI before/after and their after-minus-before deltas."""
+    ndbi_before = safe_norm_diff(stack_before[4], stack_before[3])
+    ndbi_after = safe_norm_diff(stack_after[4], stack_after[3])
+    dndbi = np.where(
+        valid_pair & np.isfinite(ndbi_before) & np.isfinite(ndbi_after),
+        ndbi_after - ndbi_before,
+        np.nan,
+    ).astype(np.float32)
+
+    mndwi_before = safe_norm_diff(stack_before[1], stack_before[4])
+    mndwi_after = safe_norm_diff(stack_after[1], stack_after[4])
+    dmndwi = np.where(
+        valid_pair & np.isfinite(mndwi_before) & np.isfinite(mndwi_after),
+        mndwi_after - mndwi_before,
+        np.nan,
+    ).astype(np.float32)
+
+    return dict(
+        ndbi_before=ndbi_before,
+        ndbi_after=ndbi_after,
+        dndbi=dndbi,
+        mndwi_before=mndwi_before,
+        mndwi_after=mndwi_after,
+        dmndwi=dmndwi,
+    )
+
+
+def summarize_spectral_indices(
+    pair_id: str,
+    valid_pair: np.ndarray,
+    ndvi_before: np.ndarray,
+    ndvi_after: np.ndarray,
+    dndvi: np.ndarray,
+    comp: dict[str, np.ndarray],
+) -> list[dict]:
+    """Summarize NDVI, NDBI, MNDWI and their deltas over valid paired pixels."""
+    series = [
+        ("NDVI_before", ndvi_before),
+        ("NDVI_after", ndvi_after),
+        ("dNDVI_before_minus_after", dndvi),
+        ("NDBI_before", comp["ndbi_before"]),
+        ("NDBI_after", comp["ndbi_after"]),
+        ("dNDBI_after_minus_before", comp["dndbi"]),
+        ("MNDWI_before", comp["mndwi_before"]),
+        ("MNDWI_after", comp["mndwi_after"]),
+        ("dMNDWI_after_minus_before", comp["dmndwi"]),
+    ]
+    rows: list[dict] = []
+    for name, arr in series:
+        mask = valid_pair & np.isfinite(arr)
+        vals = arr[mask]
+        if vals.size == 0:
+            rows.append(dict(pair_id=pair_id, index_name=name, valid_px=0,
+                             mean=float("nan"), median=float("nan"),
+                             p05=float("nan"), p95=float("nan")))
+        else:
+            p05, median, p95 = np.nanpercentile(vals, [5, 50, 95])
+            rows.append(dict(pair_id=pair_id, index_name=name, valid_px=int(vals.size),
+                             mean=float(np.nanmean(vals)), median=float(median),
+                             p05=float(p05), p95=float(p95)))
+    return rows
+
+
 def damage_components(
     dndvi: np.ndarray,
     vegetation: np.ndarray,
@@ -243,6 +311,7 @@ def _save_damage_npz(
     ndvi_before: np.ndarray,
     ndvi_after: np.ndarray,
     dndvi: np.ndarray,
+    comp: dict[str, np.ndarray],
     damage: np.ndarray,
     vegetation: np.ndarray,
     valid_pair: np.ndarray,
@@ -257,6 +326,12 @@ def _save_damage_npz(
         NDVI_before=ndvi_before,
         NDVI_after=ndvi_after,
         dNDVI=dndvi,
+        NDBI_before=comp["ndbi_before"],
+        NDBI_after=comp["ndbi_after"],
+        dNDBI=comp["dndbi"],
+        MNDWI_before=comp["mndwi_before"],
+        MNDWI_after=comp["mndwi_after"],
+        dMNDWI=comp["dmndwi"],
         damage_mask=damage,
         veg_mask=vegetation,
         valid_pair=valid_pair,
@@ -290,13 +365,15 @@ def _prepare_vegetation(
     ndvi_before, ndvi_after, dndvi, vegetation = compute_indices(
         stack_before, stack_after, valid_pair
     )
+    comp = compute_complementary_indices(stack_before, stack_after, valid_pair)
     valid_stats["valid_vegetation_px"] = int(vegetation.sum())
     valid_stats["valid_vegetation_ha"] = area_hectares(vegetation, row_area_m2)
     if vegetation.sum() == 0:
         raise RuntimeError(f"{pair_id}: no valid vegetation pixels")
     return dict(
         stack_before=stack_before, stack_after=stack_after, pif_stats=pif_stats,
-        ndvi_before=ndvi_before, ndvi_after=ndvi_after, dndvi=dndvi, vegetation=vegetation,
+        ndvi_before=ndvi_before, ndvi_after=ndvi_after, dndvi=dndvi,
+        vegetation=vegetation, comp=comp,
     )
 
 
@@ -376,6 +453,12 @@ def _persist_pair(
         pair_id, otsu_row, area_table, patch_rows, geometry, hypothesis,
         state["pif_stats"],
     )
+    index_rows = summarize_spectral_indices(
+        pair_id, valid_pair, state["ndvi_before"], state["ndvi_after"], state["dndvi"], state["comp"]
+    )
+    pd.DataFrame(index_rows).to_csv(
+        CFG.TABLES_DIR / f"02_spectral_indices_summary{suffix}.csv", index=False
+    )
     values = state["dndvi"][state["vegetation"]]
     plotting.plot_otsu_histogram(
         pair_id, before_folder, after_folder, values,
@@ -387,13 +470,17 @@ def _persist_pair(
         segmentation["damage"], area_hectares(segmentation["damage"], row_area_m2),
         scene_after.grid.extent, suffix,
     )
+    plotting.plot_spectral_indices(
+        pair_id, state["ndvi_before"], state["ndvi_after"], state["dndvi"],
+        state["comp"], scene_after.grid.extent, suffix,
+    )
     plotting.plot_patch_geometry(
         pair_id, segmentation["damage"], segmentation["labels"], patch_rows, geometry, suffix
     )
     if pair_id == "P6":
         _save_damage_npz(
             scene_after, state["ndvi_before"], state["ndvi_after"], state["dndvi"],
-            segmentation["damage"], state["vegetation"], valid_pair, row_area_m2,
+            state["comp"], segmentation["damage"], state["vegetation"], valid_pair, row_area_m2,
             segmentation["otsu_signed"], segmentation["otsu_magnitude"],
             segmentation["otsu_effective"],
         )

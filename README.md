@@ -17,6 +17,8 @@ The project answers four questions:
 
 **Attribution.** `Contains modified Copernicus Sentinel data 2026`
 
+**Google Drive archive.** Project visual attachments and backup files: [Google Drive Kelompok](https://drive.google.com/drive/folders/17BSy2HVY5dx6iPkwHhSPfrp5L0LBYhD8?usp=sharing)
+
 ## 2. Repository and Module Structure
 
 | Path | Purpose |
@@ -34,6 +36,7 @@ The project answers four questions:
 | `utils/vegetation.py` | Runs PIF normalization, NDVI change, Otsu segmentation, and damage analysis. |
 | `utils/patches.py` | Extracts damage patches and tests the crater-radius hypothesis. |
 | `utils/swir.py` | Detects B12 thermal anomalies and cluster geometry. |
+| `utils/landsat.py` | Aligns optional Landsat 8/9 L2SP scenes to the AOI grid for cross-sensor comparison. |
 | `utils/plotting.py` | Builds every PNG figure. |
 | `utils/reporting.py` | Writes the summary table, the final NPZ archive, and the output tree. |
 | `output/` | Holds all generated tables, figures, and arrays. |
