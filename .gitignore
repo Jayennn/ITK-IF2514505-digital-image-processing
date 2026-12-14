@@ -28,3 +28,33 @@ output/
 Thumbs.db
 .idea/
 .vscode/
+
+# --- Cache, temp, dan artefak lokal ---
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.log
+*.tmp
+*.bak
+*.swp
+*~
+
+# --- Arsip unduhan dan scene mentah baru ---
+# File dataset yang sudah ter-track tetap ada di Git; pola ini hanya
+# mencegah file baru ikut ter-commit.
+*.zip
+*.rar
+*.7z
+*.tar
+*.gz
+*.SAFE/
+datasets/**/*.zip
+datasets/**/*.rar
+datasets/**/*.7z
+datasets/**/*.tar
+datasets/**/*.gz
+datasets/**/*.SAFE/**
+datasets/**/*.tif
+datasets/**/*.tiff

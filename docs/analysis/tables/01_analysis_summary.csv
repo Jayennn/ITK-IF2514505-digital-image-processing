@@ -1,0 +1,38 @@
+section,metric,value,unit,note
+Data,Jumlah scene,8,scene,8 scene Sentinel-2 L2A
+Data,Pasangan utama,P6,,6 Sep 2026 → 21 Okt 2026 (45 hari)
+Data,Pasangan sensitivitas,P7,,22 Agu 2026 → 21 Okt 2026 (60 hari)
+Data,Piksel area geodesik rata-rata,99.2542,m2/piksel,Bukan 10×10 m
+Data,Luas AOI,31500.74,ha,"315,007 km²"
+P6,Ambang Otsu |dNDVI|,0.102374,dNDVI,Otsu pada |dNDVI| vegetasi
+P6,Ambang Otsu signed,-0.019309,dNDVI,Tidak dipakai sebagai ambang loss
+P6,Luas vegetasi valid,28030.538687,ha,"NDVI sebelum ≥ 0,30"
+P6,Luas vegetasi terdampak,1933.746906,ha,6.90% vegetasi valid
+P6,Jumlah patch,821,patch,Minimal 10 piksel
+P6,Median luas patch,0.277911,ha,
+P6,Kerusakan dalam 2 km,58.778354,ha,10.41% vegetasi zona
+P6,"Kerusakan annulus 2–3,5 km",301.522916,ha,13.37% vegetasi zona
+P6,"Kerusakan luar 3,5 km",1573.445637,ha,6.24% vegetasi zona
+P6,Risk ratio dalam 2 km vs luar,1.668332,,CI95 1.628–1.710
+P6,Orientasi R,0.02997,,"Ambang 0,30; makin kecil makin acak"
+P6,Hipotesis radius terbukti,False,,Konsentrasi spasial saja tidak cukup
+P7,Luas vegetasi terdampak,2277.647725,ha,9.08% vegetasi valid
+P7,Jumlah patch,1104,patch,
+P7,Kerusakan dalam 2 km,199.917644,ha,33.23% vegetasi zona
+P7,Risk ratio dalam 2 km vs luar,4.122236,,CI95 4.073–4.172
+P7,Orientasi R,0.023838,,Tidak ada orientasi dominan
+P7,Hipotesis radius terbukti,False,,Konsentrasi spasial saja tidak cukup
+P6 vs P7,P6 pada ambang P7,2216.374866,ha,900 patch; ambang 0.0938
+P6 vs P7,Selisih P7 − P6 pada ambang sama,61.272859,ha,Efek skenario/tanggal setelah ambang disamakan
+P6 vs P7,Selisih P7 − P6 pada ambang masing-masing,343.900819,ha,Sebagian besar berasal dari perbedaan ambang Otsu
+Sensitivitas,Luas minimum pada sweep threshold,94.78816,ha,Ambang tinggi
+Sensitivitas,Luas maksimum pada sweep threshold,4836.285806,ha,Ambang rendah
+Sensitivitas,Rentang luas P6,94.79–4836.29,ha,Bergantung ambang; laporkan sebagai rentang
+SWIR,"Scene SWIR layak di r3,5 km (≥30 px valid)",2,scene,"2026-08-22, 2026-11-30"
+SWIR,"Hot valid 2026-08-22 (r3,5 km)",269,px,"13.9% dari hot mentah di r3,5 km"
+SWIR,"Hot valid 2026-09-06 (r3,5 km)",0,px,"0.0% dari hot mentah di r3,5 km"
+SWIR,"Hot valid 2026-10-21 (r3,5 km)",11,px,"7.6% dari hot mentah di r3,5 km"
+SWIR,"Hot valid 2026-11-30 (r3,5 km)",1109,px,"8.3% dari hot mentah di r3,5 km"
+SWIR,Hot valid 21 Okt 2026 (seluruh AOI),72,px,"Hanya 11 px di antaranya berada dalam r3,5 km"
+Evaluasi,Jumlah titik ground truth,150,titik,Terstratifikasi; label manual belum diisi
+Evaluasi,Metrik akurasi,belum tersedia,,Menunggu label manual 0/1/2

@@ -98,3 +98,16 @@ The filename prefix gives the stage: `00_` to `05_`. A file with prefix `02_` be
 ## 6. Detailed Output Documentation
 
 Read [`output/README.md`](output/README.md) for the file index and the stage map. Each subfolder README gives the purpose and content of every file, plus reading guidance for figures and arrays.
+
+## 7. Analysis and Evaluation (Member 3)
+
+The downstream analysis notebook is [`03_analysis_evaluation.ipynb`](03_analysis_evaluation.ipynb). It reads `output/` and writes its own tables, figures, and a 150-point ground-truth worksheet to [`docs/analysis/`](docs/analysis/).
+
+Run it after `main.ipynb`:
+
+```powershell
+python analysis_evaluation.py
+jupyter lab 03_analysis_evaluation.ipynb
+```
+
+The narrative draft is [`docs/analisis_orang3.md`](docs/analisis_orang3.md). It covers threshold and morphology sensitivity, spatial distribution, patch geometry, SWIR cloud-validity, P6-vs-P7 consistency, and the ground-truth protocol. It does not modify `main.ipynb` or `utils/`.
