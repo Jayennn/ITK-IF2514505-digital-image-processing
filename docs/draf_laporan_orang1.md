@@ -14,7 +14,7 @@ Penginderaan jauh multispektral berbasis satelit Copernicus Sentinel-2 Level-2A 
 
 ### 1.2 Rumusan Masalah
 Penelitian ini merumuskan dua pertanyaan penelitian terukur:
-1. **Perubahan Tutupan Vegetasi & Material Vulkanik:** Berapa luas zona penurunan kerapatan vegetasi signifikan ($\Delta\text{NDVI} < -0,20$) serta perubahan proporsi lahan terbuka/endapan vulkanik (`NDBI`, $\Delta\text{NDBI}$) di seluruh wilayah kajian maupun dalam radius $3,5\text{ km}$ dari kawah Gunung Ibu antara kondisi sebelum dan sesudah erupsi (September–Oktober 2026)?
+1. **Perubahan Tutupan Vegetasi & Material Vulkanik:** Berapa luas zona penurunan kerapatan vegetasi signifikan ($\Delta\text{NDVI} = \text{NDVI}_{\text{sebelum}} - \text{NDVI}_{\text{sesudah}} > 0,20$, serta segmentasi Otsu) dan perubahan proporsi lahan terbuka/endapan vulkanik (`NDBI`, $\Delta\text{NDBI}$) di seluruh wilayah kajian maupun dalam radius $3,5\text{ km}$ dari kawah Gunung Ibu antara kondisi sebelum dan sesudah erupsi (September–Oktober 2026)?
 2. **Deteksi Anomali Panas SWIR:** Apakah terdeteksi anomali reflektans panas inframerah gelombang pendek (*Short-Wave Infrared*, kanal `B11` dan `B12`, khususnya piksel dengan $B12 > 0,5$ serta pembalikan rasio $B12 > B11$) di sekitar kawah Gunung Ibu pada citra sebelum dan sesudah erupsi?
 
 ### 1.3 Tujuan Studi
@@ -22,7 +22,7 @@ Bagian pekerjaan Tahap 1 hingga Tahap 4 Awal bertujuan untuk:
 1. Mengaudit dan menyusun pasangan citra Sentinel-2 L2A multi-temporal bebas awan optimal di wilayah Gunung Ibu (`aoi_gunung_ibu.geojson`).
 2. Mengeksplorasi karakteristik statistik reflektans kanal spektral, ketersediaan piksel valid (NoData), dan komposisi tutupan lahan/awan (`SCL`).
 3. Menerapkan prapemrosesan berupa *cloud/shadow masking* berbasis `SCL` dengan dilasi morfologi, verifikasi skala reflektans *Bottom-of-Atmosphere* (BOA), dan normalisasi radiometrik antarwaktu berbasis *Pseudo-Invariant Features* (PIF).
-4. Menghasilkan peta indeks spektral (`NDVI`, `NDBI`, `MNDWI`, $\Delta\text{NDVI}$, $\Delta\text{NDBI}$), analisis kuantitatif anomali panas SWIR, serta paket array bersih terstandar (`indeks_siap_segmentasi_p6_p7.npz`) untuk tahap segmentasi dan ekstraksi fitur lanjutan.
+4. Menghasilkan peta indeks spektral (`NDVI`, `NDBI`, `MNDWI`, $\Delta\text{NDVI}$, $\Delta\text{NDBI}$), analisis kuantitatif anomali panas SWIR, validasi lintas-sensor Landsat 8/9 (`output/tables/05_landsat_comparison.csv`), serta paket array bersih terstandar (`output/arrays/05_mount_ibu_analysis_arrays.npz`) untuk tahap segmentasi dan ekstraksi fitur lanjutan.
 
 ---
 
@@ -39,7 +39,7 @@ Area kajian (*Area of Interest*, AOI) didefinisikan dalam berkas `aoi_gunung_ibu
 | Dimensi Raster | `1781 × 1782` piksel (`3.173.742` piksel per kanal) |
 | Ukuran Piksel Efektif | `10,00 m × 9,93 m` (`0,00993 ha/piksel`, dibulatkan `10 m` / `0,01 ha`) |
 
-Peta lokasi AOI di atas citra *True Color* terbersih (`2026-10-21_primary`, 21 Oktober 2026) disajikan pada berkas `output/peta_aoi_gunung_ibu.png`.
+Peta lokasi AOI di atas citra *True Color* terbersih (`2026-10-21_primary`, 21 Oktober 2026) disajikan pada berkas `output/figures/00_aoi_map.png`.
 
 ### 2.2 Inventarisasi & Audit 8 Scene Sentinel-2 L2A
 Seluruh data primer diperoleh dari katalog Copernicus Data Space Ecosystem (ESA, 2026) pada *tile* `T52NCG` dan orbit relatif `R117` dengan level pemrosesan **Sentinel-2 L2A** (BOA reflectance, GeoTIFF `float32`). Setiap folder scene terdiri atas 8 berkas lengkap: 6 kanal spektral (`B02`, `B03`, `B04`, `B08`, `B11`, `B12`), peta klasifikasi scene (`SCL`), dan komposit `True_color`. Hasil audit otomatis pada `datasets/audit_kandidat.csv` dirangkum pada tabel berikut:
@@ -59,15 +59,17 @@ Pemeriksaan hash MD5 mengonfirmasi tidak adanya berkas duplikat antar-folder. Da
 - **Pasangan P6 (Acuan Utama):** `2026-09-06_alternate2` (6 September 2026) vs `2026-10-21_primary` (21 Oktober 2026), selisih **45 hari**, dengan awan AOI terendah (`7,96%` dan `2,86%`).
 - **Pasangan P7 (Acuan Pembanding Kawah):** `2026-08-22_alternate3` (22 Agustus 2026) vs `2026-10-21_primary` (21 Oktober 2026), selisih **60 hari**, yang memiliki tutupan awan terendah pada kelompok *Sebelum* di radius $3,5\text{ km}$ kawah (`14,34%`).
 
-### 2.3 Rancangan Pembanding Lintas Sensor (Landsat 8/9 L2SP)
-Sebagai kesiapan validasi lintas sensor, struktur folder `datasets/landsat_comparison/` telah disiapkan beserta panduan akuisisi `README.md` untuk 1 pasang produk Landsat 8/9 Collection 2 Level-2 (`L2SP`, *Surface Reflectance* kanal `SR_B2`–`SR_B7` dan `QA_PIXEL`) pada bounding box identik (`127,5519–127,7119 BT`, `1,4177–1,5777 LU`) dengan rentang tanggal target Agustus–November 2026.
+### 2.3 Data Pembanding Lintas-Sensor (Landsat 8/9)
+Sebagai pembanding lintas-sensor terhadap rangkaian Sentinel-2 L2A, telah diunduh 1 pasang citra **Landsat 9 OLI/TIRS Collection 2 Level-1 (`L1TP`, reflektans TOA 32-bit float)** pada Path/Row `110/059` yang terpotong identik dengan `aoi_gunung_ibu.geojson` (`EPSG:4326`, `594 × 594` piksel) dan disimpan di `datasets/landsat_comparison/`:
+- **`before/`:** `2026-09-18` (`01:43:54 UTC`, kanal `B04`, `B05`, `B06`, `B07`, `True_color`).
+- **`after/`:** `2026-10-20` (`01:44:03 UTC`, kanal `B04`, `B05`, `B06`, `B07`, `True_color`).
 
 ---
 
 ## Bab 3. Metode & Hasil Eksplorasi Dataset (Tahap 2)
 
 ### 3.1 Statistik Deskriptif Kanal Spektral (P6 & P7)
-Statistik deskriptif nilai reflektans mentah (`min`, `maks`, `rerata`, `std`, dan persentil `P5`–`P95`) diekstrak pada seluruh piksel AOI untuk `2026-09-06_alternate2` (6 Sep), `2026-08-22_alternate3` (22 Agu), dan `2026-10-21_primary` (21 Okt) dan disimpan pada `output/statistik_kanal_eksplorasi.csv`:
+Statistik deskriptif nilai reflektans mentah (`min`, `maks`, `rerata`, `std`, dan persentil `P5`–`P95`) diekstrak pada seluruh piksel AOI untuk seluruh 8 scene (diringkas untuk `2026-09-06_alternate2`, `2026-08-22_alternate3`, dan `2026-10-21_primary` di bawah ini) dan disimpan pada `output/tables/00_channel_statistics.csv`:
 
 | Scene (Peran) | Kanal | Min | Maks | Rerata | Std | P5 | P50 (Median) | P95 |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -102,9 +104,9 @@ Dari total `19.042.452` piksel spektral per scene (6 kanal × `1782 × 1781`), s
 | `2026-11-10_alternate3` | 260 (0,0014%) | 45,17% | 0,83% | 40,85% | 0,00% | 12,37% | 0,78% |
 
 ### 3.3 Temuan Tiga Grafik Eksplorasi
-1. **Distribusi Histogram Kanal (`output/eksplorasi_1_histogram_kanal.png`):** Pada pasangan P6, kanal tampak (`B02`–`B04`) dan SWIR menunjukkan pergeseran median serta lonjakan nilai maksimum `B12` dari `0,8541` (6 Sep) menjadi `1,5575` (21 Okt) yang mencerminkan jejak material/panas vulkanik di kawah, sementara ekor kanan kanal tampak pada 6 Sep dipengaruhi awan tebal sebesar `5,86%`.
-2. **Komposisi Kelas SCL (`output/eksplorasi_2_komposisi_scl_awan.png`):** Hanya `2026-09-06_alternate2`, `2026-08-22_alternate3`, dan `2026-10-21_primary` yang didominasi permukaan bersih (`vegetasi + lahan terbuka > 82%`), sehingga menjustifikasi pemilihan **P6** dan **P7** dibanding `2026-09-21_primary` yang tertutup `60,84%` awan *cirrus*.
-3. **Panel Visual Before vs After (`output/eksplorasi_3_perbandingan_visual_p6_p7.png`):** Komposit *True Color* (`4-3-2`) dan *False Color SWIR/Vegetasi* (`12-8-4`) pada P6 dan P7 secara konsisten memperlihatkan perluasan zona magenta-oranye (lahan terbuka/endapan vulkanik di sekitar puncak kawah) yang kontras terhadap vegetasi hijau di lereng Gunung Ibu pada 21 Oktober 2026.
+1. **Distribusi Histogram Kanal (`output/figures/00_exploration_reflectance_histograms.png`):** Pada pasangan P6, kanal tampak (`B02`–`B04`) dan SWIR menunjukkan pergeseran median serta lonjakan nilai maksimum `B12` dari `0,8541` (6 Sep) menjadi `1,5575` (21 Okt) yang mencerminkan jejak material/panas vulkanik di kawah, sementara ekor kanan kanal tampak pada 6 Sep dipengaruhi awan tebal sebesar `5,86%`.
+2. **Komposisi Kelas SCL (`output/figures/00_exploration_scl_composition.png`):** Hanya `2026-09-06_alternate2`, `2026-08-22_alternate3`, dan `2026-10-21_primary` yang didominasi permukaan bersih (`vegetasi + lahan terbuka > 82%`), sehingga menjustifikasi pemilihan **P6** dan **P7** dibanding `2026-09-21_primary` yang tertutup `60,84%` awan *cirrus*.
+3. **Panel Visual Before vs After (`output/figures/00_exploration_visual_comparison.png`):** Komposit *True Color* (`4-3-2`) dan *False Color SWIR/Vegetasi* (`12-8-4`) pada P6 dan P7 secara konsisten memperlihatkan perluasan zona magenta-oranye (lahan terbuka/endapan vulkanik di sekitar puncak kawah) yang kontras terhadap vegetasi hijau di lereng Gunung Ibu pada 21 Oktober 2026.
 
 ---
 
@@ -137,7 +139,7 @@ Untuk menekan bias atmosferik dan sudut penyinaran antarwaktu, citra *Sebelum* d
 | **P7** | `B11` | 1.994.796 | 0,8898 | +0,0423 | 0,7327 | 0,0271 | **0,0130** |
 | **P7** | `B12` | 1.962.964 | 0,9638 | +0,0180 | 0,8502 | 0,0173 | **0,0089** |
 
-Bukti visual before–after tahapan ini disajikan pada `output/prapemrosesan_before_after.png`.
+Bukti visual before–after verifikasi cloud mask disajikan pada `output/figures/01_scene_cloud_verification.png`.
 
 ---
 
@@ -148,23 +150,23 @@ Dari stack bersih hasil prapemrosesan, dihitung tiga indeks spektral dengan pena
 
 $$\text{NDVI} = \frac{B08 - B04}{B08 + B04}, \quad \text{NDBI} = \frac{B11 - B08}{B11 + B08}, \quad \text{MNDWI} = \frac{B03 - B11}{B03 + B11}$$
 
-Perubahan antarwaktu dirumuskan sebagai $\Delta\text{NDVI} = \text{NDVI}_{\text{sesudah}} - \text{NDVI}_{\text{sebelum}}$ dan $\Delta\text{NDBI} = \text{NDBI}_{\text{sesudah}} - \text{NDBI}_{\text{sebelum}}$ pada piksel valid bersama (`valid_pair`). Untuk mendeteksi anomali panas SWIR di sekitar kawah (radius $3,5\text{ km}$), dihitung selisih $\text{SWIR}_{\text{diff}} = B12 - B11$, rasio $\text{SWIR}_{\text{ratio}} = B12 / B11$, serta kriteria kandidat anomali panas tinggi $B12 > 0,5$ dan pembalikan spektral $B12 > B11$.
+Perubahan antarwaktu dirumuskan sebagai $\Delta\text{NDVI} = \text{NDVI}_{\text{sebelum}} - \text{NDVI}_{\text{sesudah}}$ (nilai positif menandakan kehilangan vegetasi) dan $\Delta\text{NDBI} = \text{NDBI}_{\text{sesudah}} - \text{NDBI}_{\text{sebelum}}$ pada piksel valid bersama (`valid_pair`). Untuk mendeteksi anomali panas SWIR di sekitar kawah (radius $3,5\text{ km}$), dihitung selisih $\text{SWIR}_{\text{diff}} = B12 - B11$, rasio $\text{SWIR}_{\text{ratio}} = B12 / B11$, serta kriteria kandidat anomali panas tinggi $B12 > 0,5$ dan pembalikan spektral $B12 > B11$.
 
 ### 5.2 Hasil Kuantitatif Perubahan Vegetasi ($\Delta\text{NDVI}$ & $\Delta\text{NDBI}$)
-Menjawab **Pertanyaan Penelitian 1**, statistik perubahan indeks pada pasangan **P6** (`2.837.645` piksel bersih bersama ≈ `28.164,64 ha`) dan **P7** (`2.542.430` piksel ≈ `25.234,53 ha`) adalah sebagai berikut:
+Menjawab **Pertanyaan Penelitian 1**, statistik perubahan indeks pada pasangan **P6** (`2.837.645` piksel bersih bersama ≈ `28.164,64 ha`) dan **P7** (`2.542.430` piksel ≈ `25.234,53 ha`) dari `output/tables/02_spectral_indices_summary_p6.csv` dan `02_spectral_indices_summary_p7.csv` adalah sebagai berikut:
 
 | Metrik Perubahan | Pasangan P6 (`6 Sep → 21 Okt`) | Pasangan P7 (`22 Agu → 21 Okt`) |
 | --- | --- | --- |
-| $\Delta\text{NDVI}$ (Rerata / Median) | `+0,0041` / `+0,0011` | `-0,0084` / `-0,0023` |
-| $\Delta\text{NDVI}$ (`P5` / `P95`) | `-0,1428` / `+0,1518` | `-0,1543` / `+0,1147` |
-| $\Delta\text{NDBI}$ (Rerata / Median) | `+0,0025` / `-0,0008` | `+0,0086` / `+0,0039` |
-| **Luas $\Delta\text{NDVI} < -0,20$ (Seluruh AOI)** | **`57.557` px (`~571,27 ha` \| `2,03%`)** | **`64.404` px (`~639,23 ha` \| `2,53%`)** |
-| **Luas $\Delta\text{NDVI} < -0,20$ (Radius $3,5\text{ km}$ Kawah)** | **`5.296` px (`~52,56 ha` \| `1,84%`)** | **`12.072` px (`~119,82 ha` \| `4,27%`)** |
+| $\Delta\text{NDVI}$ (`before - after`, Rerata / Median) | `-0,0041` / `-0,0011` | `+0,0084` / `+0,0023` |
+| $\Delta\text{NDVI}$ (`P5` / `P95`) | `-0,1518` / `+0,1428` | `-0,1147` / `+0,1543` |
+| $\Delta\text{NDBI}$ (`after - before`, Rerata / Median) | `+0,0025` / `-0,0008` | `+0,0086` / `+0,0039` |
+| **Luas $\Delta\text{NDVI} > 0,20$ (Seluruh AOI)** | **`57.557` px (`~571,27 ha` \| `2,03%`)** | **`64.404` px (`~639,23 ha` \| `2,53%`)** |
+| **Luas $\Delta\text{NDVI} > 0,20$ (Radius $3,5\text{ km}$ Kawah)** | **`5.296` px (`~52,56 ha` \| `1,84%`)** | **`12.072` px (`~119,82 ha` \| `4,27%`)** |
 
-Visualisasi sebaran spasial seluruh indeks disajikan pada `output/peta_indeks_ndvi_ndbi_mndwi.png`.
+Visualisasi sebaran spasial seluruh indeks disajikan pada `output/figures/02_spectral_indices_p6.png` dan `output/figures/02_spectral_indices_p7.png`.
 
 ### 5.3 Hasil Deteksi Anomali Panas SWIR (Radius $3,5\text{ km}$ Kawah)
-Menjawab **Pertanyaan Penelitian 2**, analisis kanal SWIR di dalam radius $3,5\text{ km}$ dari kawah Gunung Ibu (`output/peta_anomali_panas_swir.png`) menunjukkan temuan kuantitatif sebagai berikut:
+Menjawab **Pertanyaan Penelitian 2**, analisis kanal SWIR di dalam radius $3,5\text{ km}$ dari kawah Gunung Ibu (`output/figures/04_swir_maps_per_date.png`) menunjukkan temuan kuantitatif sebagai berikut:
 
 | Pasangan & Waktu | Scene | `B12_Max` | `B12_P99` | `Diff_Max` (`B12-B11`) | `Rat_Max` (`B12/B11`) | Piksel `B12 > 0,5` | Piksel `B12 > B11` |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -173,7 +175,13 @@ Menjawab **Pertanyaan Penelitian 2**, analisis kanal SWIR di dalam radius $3,5\t
 | **P7 Sebelum** | `2026-08-22_alternate3` (22 Agu) | **1,4647** | 0,2595 | **+1,1538** | **5,4444** | **269 px (2,67 ha)** | **705 px (7,00 ha)** |
 | **P7 Sesudah** | `2026-10-21_primary` (21 Okt) | **1,2525** | 0,1807 | **+0,7780** | **5,0971** | **34 px (0,34 ha)** | **451 px (4,48 ha)** |
 
-Berdasarkan hasil di atas, **terdeteksi anomali panas SWIR yang persisten** tepat di puncak kawah aktif Gunung Ibu (`~1,495° LU, 127,632° BT`) baik pada fase sebelum (22 Agustus: `269` piksel `B12 > 0,5` atau `2,67 ha`) maupun sesudah (21 Oktober: `34` piksel bersih `B12 > 0,5` atau `0,34 ha`, dengan pembalikan spektral `B12 > B11` mencapai `451` piksel atau `4,48 ha`). Pada citra 6 September (`2026-09-06_alternate2`), puncak kawah tertutup awan sehingga sinyal panas SWIR di bibir kawah tidak teramati. Seluruh array bersih hasil tahap ini telah diekspor ke `output/indeks_siap_segmentasi_p6_p7.npz` sebagai masukan langsung bagi Tahap 4 Bagian 2 (segmentasi Otsu, operasi morfologi, dan ekstraksi fitur oleh Orang 2).
+Berdasarkan hasil di atas, **terdeteksi anomali panas SWIR yang persisten** tepat di puncak kawah aktif Gunung Ibu (`~1,495° LU, 127,632° BT`) baik pada fase sebelum (22 Agustus: `269` piksel `B12 > 0,5` atau `2,67 ha`) maupun sesudah (21 Oktober: `34` piksel bersih `B12 > 0,5` atau `0,34 ha`, dengan pembalikan spektral `B12 > B11` mencapai `451` piksel atau `4,48 ha`). Pada citra 6 September (`2026-09-06_alternate2`), puncak kawah tertutup awan sehingga sinyal panas SWIR di bibir kawah tidak teramati. Seluruh array bersih hasil tahap ini telah diekspor ke `output/arrays/05_mount_ibu_analysis_arrays.npz` sebagai masukan langsung bagi tahap segmentasi dan evaluasi lanjutan.
+
+### 5.4 Perbandingan Lintas-Sensor dengan Landsat 8/9 (`output/tables/05_landsat_comparison.csv`)
+Validasi silang terhadap citra **Landsat 9 L1TP** (`2026-09-18` sebelum vs `2026-10-20` sesudah, diselaraskan ke grid Sentinel-2) menunjukkan konsistensi tren spasial dengan Sentinel-2:
+- **Korelasi NDVI spasial:** $r = 0,8314$ pada kondisi sebelum erupsi dan $r = 0,5882$ pada kondisi sesudah erupsi.
+- **Median NDVI & $\Delta\text{NDVI}$:** Median NDVI Landsat turun dari `0,6054` (`2026-09-18`) menjadi `0,5272` (`2026-10-20`), dengan median $\Delta\text{NDVI}_{\text{before}-\text{after}} = +0,0714$.
+- **Sinyal SWIR (`B07`):** Nilai maksimum kanal SWIR-2 Landsat mencapai `1,2591` (sebelum) dan `1,1779` (sesudah), mengonfirmasi keberadaan anomali panas kawah pada sensor independen. *(Catatan: Karena ekspor L1 Copernicus tidak menyertakan `QA_PIXEL`, lonjakan `b7_hot_px = 5.856` pada 20 Oktober serta penurunan korelasi sesudah erupsi dipengaruhi oleh pantulan awan yang tidak termask.)*
 
 ---
 

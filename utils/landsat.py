@@ -12,15 +12,23 @@ from .config import CFG
 from .raster import RasterGrid
 from .vegetation import safe_norm_diff
 
-REQUIRED_BANDS = ("SR_B4", "SR_B5", "SR_B6", "SR_B7")
+BAND_ALIASES = {
+    "SR_B4": ("SR_B4", "_B04_", "_B4_"),
+    "SR_B5": ("SR_B5", "_B05_", "_B5_"),
+    "SR_B6": ("SR_B6", "_B06_", "_B6_"),
+    "SR_B7": ("SR_B7", "_B07_", "_B7_"),
+}
+REQUIRED_BANDS = tuple(BAND_ALIASES.keys())
 QA_INVALID_BITS = (1 << 0) | (1 << 1) | (1 << 2) | (1 << 3) | (1 << 4)
 
 
 def _find_band(files: list[Path], tag: str) -> Path | None:
-    upper = tag.upper()
-    for path in files:
-        if upper in path.name.upper():
-            return path
+    candidates = BAND_ALIASES.get(tag, (tag,))
+    for candidate in candidates:
+        upper = candidate.upper()
+        for path in files:
+            if upper in path.name.upper():
+                return path
     return None
 
 

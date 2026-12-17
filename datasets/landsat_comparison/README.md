@@ -37,4 +37,15 @@ datasets/landsat_comparison/
 └── after/      # Letakkan file GeoTIFF Landsat 8/9 L2SP sesudah erupsi di sini
 ```
 
-> Catatan: `.gitignore` proyek mengabaikan `*.tif` dan `*.tiff` di luar pengecualian `!datasets/**`, sehingga jika folder `before/` dan `after/` diisi file GeoTIFF mentah, pastikan ukuran file tetap dalam batas repositori Git atau simpan arsip mentahnya di Google Drive kelompok.
+## Data Pembanding yang Sudah Terpasang
+
+Folder `before/` dan `after/` telah diisi 1 pasang citra **Landsat 8/9 OLI/TIRS Collection 2 Level-1 (`L1TP`, reflektans TOA 32-bit float)** yang diekspor melalui Copernicus Browser (*Analytical*, terpotong sesuai `aoi_gunung_ibu.geojson` dalam `EPSG:4326`, ukuran `594 × 594` piksel):
+
+| Kelompok | Tanggal | Waktu UTC | Path / Row | Produk / Level | Kanal Tersedia |
+| --- | --- | --- | --- | --- | --- |
+| `before/` | `2026-09-18` | `01:43:54` | `110 / 059` | Landsat 9 OLI/TIRS `L1TP` (TOA) | `B04`, `B05`, `B06`, `B07`, `True_color` |
+| `after/` | `2026-10-20` | `01:44:03` | `110 / 059` | Landsat 9 OLI/TIRS `L1TP` (TOA) | `B04`, `B05`, `B06`, `B07`, `True_color` |
+
+> Catatan: Karena ekspor *Analytical* Copernicus Browser untuk `Landsat 8-9 L1` tidak menyertakan berkas bitmask `QA_PIXEL` (`L2SP`), `utils/landsat.py` tetap mendukung baik penamaan `SR_B4`–`SR_B7` (`L2SP`) maupun `_B04_`–`_B07_` (`L1`) tanpa masking awan `QA_PIXEL`. Hasil perbandingan otomatis tersimpan di `output/tables/05_landsat_comparison.csv`.
+
+> Catatan Git: `.gitignore` proyek mengabaikan `*.tif` dan `*.tiff` di luar pengecualian `!datasets/**`; ukuran tiap berkas Landsat yang sudah terpotong AOI adalah `~1,2 MB` (`~3,6 MB` untuk `True_color`).
