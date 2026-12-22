@@ -60,6 +60,18 @@ Caution: the cleanup step also removes `output/README.md`. Keep a copy outside `
 
 Optional: the `.envrc` file activates `.venv` on directory entry. Run `direnv allow .` once to enable it.
 
+### Core Environment Versions
+
+Pinned in `requirements.txt` (tested on `Python 3.12.10`):
+
+- `numpy==2.5.5`
+- `pandas==3.1.2`
+- `scipy==1.18.1`
+- `rasterio==1.5.2`
+- `opencv-python==5.1.0.95`
+- `scikit-image==0.26.0`
+- `matplotlib==3.11.2`
+
 ## 4. Analysis Workflow
 
 The notebook processes the data in six stages. Each stage writes files with a matching numeric prefix.

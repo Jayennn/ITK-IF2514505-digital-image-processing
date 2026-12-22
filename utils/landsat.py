@@ -144,11 +144,28 @@ def run_landsat_comparison(
     CFG.TABLES_DIR.mkdir(parents=True, exist_ok=True)
     table.to_csv(out_csv, index=False)
 
+    dndvi_median = float(np.nanmedian(ls_dndvi[np.isfinite(ls_dndvi)]))
+    from .plotting import plot_landsat_comparison
+
+    out_fig = plot_landsat_comparison(
+        extent=grid.extent,
+        ls_ndvi_before=before["ndvi"],
+        ls_ndvi_after=after["ndvi"],
+        ls_b7_before=before["b7"],
+        ls_b7_after=after["b7"],
+        s2_ndvi_before=s2_ndvi_before,
+        s2_ndvi_after=s2_ndvi_after,
+        corr_before=corr_before,
+        corr_after=corr_after,
+        ls_dndvi_median=dndvi_median,
+    )
+
     return dict(
         available=True,
         table=table,
         out_csv=out_csv,
-        dndvi_median=float(np.nanmedian(ls_dndvi[np.isfinite(ls_dndvi)])),
+        out_fig=out_fig,
+        dndvi_median=dndvi_median,
         corr_ndvi_before=corr_before,
         corr_ndvi_after=corr_after,
     )

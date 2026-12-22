@@ -15,6 +15,7 @@ PATCH_COLUMNS = [
     "pair_id", "patch_id", "patch_area_px", "patch_area_ha", "centroid_row_px", "centroid_col_px",
     "centroid_longitude_deg", "centroid_latitude_deg", "dist_crater_nearest_m", "dist_crater_mean_m", "dist_crater_centroid_m",
     "major_axis_length_px", "minor_axis_length_px", "elongation_ratio", "major_axis_orientation_deg", "major_axis_azimuth_deg",
+    "perimeter_px", "perimeter_m", "compactness", "eccentricity",
 ]
 
 
@@ -51,6 +52,14 @@ def extract_patch_rows(
             if prop.axis_minor_length > 0
             else float("nan")
         )
+        perimeter_px = float(prop.perimeter)
+        px_side_m = float(np.sqrt(row_area_m2[min(int(round(centroid_row)), len(row_area_m2) - 1)]))
+        perimeter_m = perimeter_px * px_side_m
+        compactness = (
+            float(min(1.0, (4.0 * np.pi * prop.area) / (perimeter_px ** 2)))
+            if perimeter_px > 0
+            else float("nan")
+        )
         rows.append(
             dict(
                 pair_id=pair_id,
@@ -69,6 +78,10 @@ def extract_patch_rows(
                 elongation_ratio=elongation,
                 major_axis_orientation_deg=float(np.degrees(prop.orientation)),
                 major_axis_azimuth_deg=float((90.0 - np.degrees(prop.orientation)) % 180.0),
+                perimeter_px=perimeter_px,
+                perimeter_m=perimeter_m,
+                compactness=compactness,
+                eccentricity=float(prop.eccentricity),
             )
         )
     return rows

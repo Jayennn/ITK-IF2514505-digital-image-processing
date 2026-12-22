@@ -473,3 +473,57 @@ def plot_swir_direction(swir_table: pd.DataFrame) -> Path:
                  fontsize=15, fontweight="bold")
     fig.tight_layout(rect=[0, 0.03, 1, 0.94])
     return _save(fig, "04_swir_direction_rose.png")
+
+
+def plot_landsat_comparison(
+    extent: tuple[float, float, float, float],
+    ls_ndvi_before: np.ndarray,
+    ls_ndvi_after: np.ndarray,
+    ls_b7_before: np.ndarray,
+    ls_b7_after: np.ndarray,
+    s2_ndvi_before: np.ndarray | None = None,
+    s2_ndvi_after: np.ndarray | None = None,
+    corr_before: float = float("nan"),
+    corr_after: float = float("nan"),
+    ls_dndvi_median: float = float("nan"),
+) -> Path:
+    """Save a 2x3 cross-sensor comparison panel (Sentinel-2 vs Landsat 8/9)."""
+    fig, axes = plt.subplots(2, 3, figsize=(18, 11))
+    ndvi_panels = [
+        (axes[0, 0], s2_ndvi_before, "Sentinel-2 NDVI (Before)"),
+        (axes[0, 1], ls_ndvi_before, "Landsat 9 NDVI (Before, 2026-09-18)"),
+        (axes[1, 0], s2_ndvi_after, "Sentinel-2 NDVI (After)"),
+        (axes[1, 1], ls_ndvi_after, "Landsat 9 NDVI (After, 2026-10-20)"),
+    ]
+    for ax, arr, title in ndvi_panels:
+        if arr is not None:
+            im = ax.imshow(arr, extent=extent, origin="upper", cmap="RdYlGn", vmin=-0.2, vmax=0.9)
+            fig.colorbar(im, ax=ax, fraction=0.046, pad=0.02)
+        else:
+            ax.text(0.5, 0.5, "N/A", ha="center", va="center", transform=ax.transAxes)
+        draw_crater_rings(ax)
+        ax.set_title(title, fontsize=10.5, fontweight="bold")
+        ax.tick_params(labelsize=8)
+
+    swir_panels = [
+        (axes[0, 2], ls_b7_before, "Landsat 9 SWIR-2 B7 (Before, Crater Zoom)"),
+        (axes[1, 2], ls_b7_after, "Landsat 9 SWIR-2 B7 (After, Crater Zoom)"),
+    ]
+    for ax, arr, title in swir_panels:
+        im = ax.imshow(arr, extent=extent, origin="upper", cmap="inferno", vmin=0.0, vmax=1.2)
+        ax.set_xlim(CFG.CRATER_LON - 0.04, CFG.CRATER_LON + 0.04)
+        ax.set_ylim(CFG.CRATER_LAT - 0.04, CFG.CRATER_LAT + 0.04)
+        draw_crater_rings(ax)
+        fig.colorbar(im, ax=ax, fraction=0.046, pad=0.02)
+        ax.set_title(title, fontsize=10.5, fontweight="bold")
+        ax.tick_params(labelsize=8)
+
+    fig.suptitle(
+        f"Cross-Sensor Comparison: Sentinel-2 L2A vs Landsat 9 L1TP "
+        f"(r_before={corr_before:.4f}, r_after={corr_after:.4f}, Landsat dNDVI_med={ls_dndvi_median:+.4f})",
+        fontsize=13.5,
+        fontweight="bold",
+    )
+    fig.text(0.99, 0.01, f"{CFG.ATTRIBUTION} | Landsat: USGS/Copernicus", ha="right", va="bottom", fontsize=9, color="#333333")
+    fig.tight_layout(rect=[0, 0.03, 1, 0.94])
+    return _save(fig, "05_landsat_comparison.png")
