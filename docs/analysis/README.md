@@ -38,6 +38,11 @@ atau buka dan jalankan `03_analysis_evaluation.ipynb` dari atas ke bawah.
 | `tables/10_pif_summary.csv` | Kualitas normalisasi PIF |
 | `tables/11_ground_truth_samples.csv` | 150 titik ground truth (label manual) |
 | `tables/12_ground_truth_evaluation.csv` | Metrik akurasi (setelah label diisi) |
+| `tables/13_patch_attributes_p6.csv` | Atribut bentuk + tekstur per patch P6 (perimeter, compactness, eccentricity, GLCM, LBP) |
+| `tables/14_patch_shape_texture_summary_p6.csv` | Ringkasan statistik fitur bentuk/tekstur P6 |
+| `tables/15_segmentation_method_comparison_p6.csv` | Otsu vs K-Means 1-D vs adaptive threshold (luas, objek, IoU, Dice) |
+| `tables/16_otsu_implementation_equivalence_p6.csv` | Kesetaraan implementasi Otsu (skimage, manual, OpenCV uint8) |
+| `tables/17_landsat_comparison_summary.csv` | Ringkasan Landsat 9 (hanya dibuat jika `output/tables/05_landsat_comparison.csv` tersedia) |
 
 ## Gambar
 
@@ -50,6 +55,24 @@ atau buka dan jalankan `03_analysis_evaluation.ipynb` dari atas ke bawah.
 | `figures/05_pif_rmse.png` | RMSE PIF sebelum vs sesudah normalisasi |
 | `figures/06_ground_truth_sample_map.png` | Peta 150 titik ground truth |
 | `figures/07_ground_truth_confusion_matrix.png` | Confusion matrix (setelah label diisi) |
+| `figures/08_patch_shape_texture.png` | Compactness/eccentricity vs ukuran patch, distribusi, rata-rata tertimbang luas |
+| `figures/09_segmentation_method_comparison.png` | Luas per metode segmentasi + kesetaraan implementasi Otsu |
+
+## Fitur lanjutan & perbandingan metode (P6)
+
+Tabel `13`–`16` disesuaikan dengan perbaikan kode commit `06cd443`
+(`utils/patches.py`, `utils/segmentation_methods.py`,
+`utils/features_extended.py`). Semua dihitung untuk **P6** dari
+`output/arrays/05_mount_ibu_analysis_arrays.npz`:
+
+- Fitur bentuk: `perimeter_m`, `compactness = min(1, 4π·area/perimeter²)`,
+  `eccentricity`; tekstur: GLCM bounding box `dNDVI` (32 level, 4 arah) dan
+  LBP uniform (P=8, R=1).
+- Metode: Otsu (baseline), K-Means 1-D (k=2, `dNDVI > 0`), adaptive threshold
+  (51×51, offset +0,06); plus uji kesetaraan skimage vs Otsu manual vs OpenCV.
+- `IoU`/`Dice` adalah kesepakatan antarmetode, bukan akurasi ground truth.
+- `17_landsat_comparison_summary.csv` bersifat kondisional: muncul setelah
+  `main.ipynb` dijalankan ulang dengan data Landsat 9.
 
 ## Ground truth
 

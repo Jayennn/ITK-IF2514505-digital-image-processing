@@ -1,0 +1,4 @@
+method,threshold_abs_dndvi,diff_vs_skimage,raw_damage_px,iou_vs_skimage
+skimage.filters.threshold_otsu,0.10237402096390724,0.0,252916,1.0
+otsu_manual (between-class variance),0.10237402096390724,0.0,252916,1.0
+cv2.threshold (THRESH_OTSU uint8),0.10067802877987132,0.0016959921840359188,259652,0.974057584767304

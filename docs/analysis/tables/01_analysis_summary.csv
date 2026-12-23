@@ -34,5 +34,18 @@ SWIR,"Hot valid 2026-09-06 (r3,5 km)",0,px,"0.0% dari hot mentah di r3,5 km"
 SWIR,"Hot valid 2026-10-21 (r3,5 km)",11,px,"7.6% dari hot mentah di r3,5 km"
 SWIR,"Hot valid 2026-11-30 (r3,5 km)",1109,px,"8.3% dari hot mentah di r3,5 km"
 SWIR,Hot valid 21 Okt 2026 (seluruh AOI),72,px,"Hanya 11 px di antaranya berada dalam r3,5 km"
+Fitur patch P6,Median compactness,1.0,,Skala 0–1; 1 = paling kompak (dibatasi maksimum 1)
+Fitur patch P6,Rata-rata compactness tertimbang luas,0.196316,,Jauh di bawah mean biasa karena didominasi patch besar
+Fitur patch P6,Median eccentricity,0.764095,,"0 = bulat, 1 = memanjang"
+Fitur patch P6,Median perimeter patch,187.582204,m,
+Fitur patch P6,Median GLCM homogeneity,0.596875,,GLCM bounding box dNDVI terkuantisasi 32 level
+Fitur patch P6,Median GLCM contrast,1.729422,,
+Fitur patch P6,"Patch compactness ≥ 0,5",88.55%,,727 dari 821 patch
+Fitur patch P6,Median compactness patch < 1 ha,1.0,,709 patch
+Fitur patch P6,Median compactness patch ≥ 1 ha,0.372439,,112 patch
+Fitur patch P6,Spearman compactness vs eccentricity,-0.609555,,Kedua fitur mengukur aspek bentuk berbeda
+Segmentasi,K-Means 1-D (k=2) luas,1817.172283,ha,772 objek; IoU vs Otsu 0.940; Dice 0.969
+Segmentasi,Adaptive threshold luas,799.977949,ha,1218 objek; IoU vs Otsu 0.269; Dice 0.424
+Segmentasi,Selisih ambang Otsu OpenCV uint8 vs skimage,0.001696,dNDVI,IoU 0.974; Otsu manual identik dengan skimage
 Evaluasi,Jumlah titik ground truth,150,titik,Terstratifikasi; label manual belum diisi
 Evaluasi,Metrik akurasi,belum tersedia,,Menunggu label manual 0/1/2

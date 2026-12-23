@@ -8,6 +8,7 @@ import numpy as np
 import pandas as pd
 from scipy import ndimage as ndi
 from skimage import measure
+from skimage.feature import graycomatrix, graycoprops, local_binary_pattern
 
 REPO_ROOT = Path(__file__).resolve().parent
 OUTPUT_DIR = REPO_ROOT / "output"
@@ -426,6 +427,158 @@ def threshold_equivalence(
     return df
 
 
+GLCM_PROPS = ("contrast", "dissimilarity", "homogeneity", "energy", "correlation")
+TEXTURE_VMIN = -0.5
+TEXTURE_VMAX = 0.8
+TEXTURE_LEVELS = 32
+
+
+def _quantize_dndvi_for_texture(
+    dndvi: np.ndarray,
+    vmin: float = TEXTURE_VMIN,
+    vmax: float = TEXTURE_VMAX,
+    levels: int = TEXTURE_LEVELS,
+) -> np.ndarray:
+    """Quantize dNDVI to ``levels`` gray levels, same convention as utils/features_extended.py."""
+    scaled = np.clip(
+        (np.nan_to_num(dndvi, nan=vmin) - vmin) / max(vmax - vmin, 1e-6),
+        0.0,
+        1.0,
+    )
+    return np.clip((scaled * (levels - 1)).astype(np.uint8), 0, levels - 1)
+
+
+def extended_patch_attributes(
+    arrays: dict[str, np.ndarray],
+    patches: pd.DataFrame,
+) -> pd.DataFrame:
+    """Per-patch shape and texture attributes for P6.
+
+    Shape columns follow ``utils/patches.py`` (perimeter_m, compactness,
+    eccentricity); texture columns follow ``utils/features_extended.py``
+    (GLCM on the quantized dNDVI bounding box, LBP uniform per patch mask).
+    Only P6 is available because the NPZ stores a single damage mask.
+    """
+    row_area = np.asarray(arrays["pixel_area_m2"], dtype=np.float64)
+    dndvi = np.asarray(arrays["dNDVI"], dtype=np.float32)
+    labels = measure.label(np.asarray(arrays["damage_mask"], dtype=bool), connectivity=2)
+    quantized = _quantize_dndvi_for_texture(dndvi)
+    lbp_map = local_binary_pattern(quantized, P=8, R=1, method="uniform")
+    meta = patches.set_index("patch_id")
+
+    rows: list[dict[str, float | int | str]] = []
+    for prop in measure.regionprops(labels):
+        sl = prop.slice
+        sub = labels[sl] == prop.label
+        perimeter_px = float(prop.perimeter)
+        centroid_row = min(int(round(prop.centroid[0])), row_area.size - 1)
+        px_side_m = float(np.sqrt(row_area[centroid_row]))
+        compactness = (
+            float(min(1.0, (4.0 * np.pi * prop.area) / (perimeter_px ** 2)))
+            if perimeter_px > 0
+            else float("nan")
+        )
+        area_px = int(prop.area)
+        area_h = (
+            float(meta.loc[prop.label, "patch_area_ha"])
+            if prop.label in meta.index and "patch_area_ha" in meta.columns
+            else float(area_px * row_area[centroid_row] / 10000.0)
+        )
+        row: dict[str, float | int | str] = {
+            "pair_id": "P6",
+            "patch_id": int(prop.label),
+            "patch_area_px": area_px,
+            "patch_area_ha": area_h,
+            "perimeter_px": perimeter_px,
+            "perimeter_m": perimeter_px * px_side_m,
+            "compactness": compactness,
+            "eccentricity": float(prop.eccentricity),
+        }
+        if prop.label in meta.index:
+            for col in ("elongation_ratio", "major_axis_azimuth_deg", "dist_crater_nearest_m"):
+                if col in meta.columns:
+                    row[col] = float(meta.loc[prop.label, col])
+        glcm = graycomatrix(
+            quantized[sl],
+            distances=[1],
+            angles=[0.0, np.pi / 4, np.pi / 2, 3.0 * np.pi / 4.0],
+            levels=TEXTURE_LEVELS,
+            symmetric=True,
+            normed=True,
+        )
+        for name in GLCM_PROPS:
+            row[f"glcm_{name}"] = float(graycoprops(glcm, name).mean())
+        lbp_values = lbp_map[sl][sub]
+        row["lbp_mean"] = float(lbp_values.mean()) if lbp_values.size else float("nan")
+        row["lbp_std"] = float(lbp_values.std()) if lbp_values.size else float("nan")
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def patch_shape_texture_summary(attrs: pd.DataFrame) -> pd.DataFrame:
+    numeric = [
+        "patch_area_ha",
+        "perimeter_m",
+        "compactness",
+        "eccentricity",
+        "elongation_ratio",
+        *[f"glcm_{name}" for name in GLCM_PROPS],
+        "lbp_mean",
+        "lbp_std",
+    ]
+    area = attrs["patch_area_ha"].to_numpy(dtype=np.float64)
+    weights = area / area.sum() if area.sum() else np.zeros_like(area)
+    rows = []
+    for col in numeric:
+        if col not in attrs.columns:
+            continue
+        values = attrs[col].to_numpy(dtype=np.float64)
+        finite = values[np.isfinite(values)]
+        if finite.size == 0:
+            continue
+        rows.append(
+            {
+                "feature": col,
+                "count": int(finite.size),
+                "mean": float(finite.mean()),
+                "median": float(np.median(finite)),
+                "p10": float(np.percentile(finite, 10)),
+                "p90": float(np.percentile(finite, 90)),
+                "min": float(finite.min()),
+                "max": float(finite.max()),
+                "area_weighted_mean": float(np.nansum(values * weights)),
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def segmentation_method_comparison(
+    arrays: dict[str, np.ndarray],
+) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, np.ndarray]]:
+    """Compare Otsu (skimage/manual/OpenCV), K-Means 1-D, and adaptive threshold on P6."""
+    from utils import segmentation_methods as seg_methods
+
+    dndvi = np.asarray(arrays["dNDVI"], dtype=np.float32)
+    vegetation = np.asarray(arrays["veg_mask"], dtype=bool)
+    row_area = np.asarray(arrays["pixel_area_m2"], dtype=np.float64)
+    methods_df, masks = seg_methods.compare_segmentation_methods(dndvi, vegetation, row_area)
+    otsu_impl_df = seg_methods.compare_otsu_implementations(dndvi, vegetation)
+    return methods_df, otsu_impl_df, masks
+
+
+def landsat_summary(tables: dict[str, pd.DataFrame]) -> pd.DataFrame | None:
+    """Summarize output/tables/05_landsat_comparison.csv when available."""
+    table = tables.get("05_landsat_comparison")
+    if table is None or table.empty:
+        return None
+    df = table.copy()
+    before = df.loc[df["period"].astype(str).str.contains("before", case=False)]
+    if len(before) == 1 and "ndvi_median" in df.columns:
+        base = float(before["ndvi_median"].iloc[0])
+        df["ndvi_median_delta_vs_before"] = df["ndvi_median"] - base
+    return df
+
+
 def build_analysis_summary(
     tables: dict[str, pd.DataFrame],
     pair_df: pd.DataFrame,
@@ -433,6 +586,10 @@ def build_analysis_summary(
     swir_df: pd.DataFrame,
     gt_count: int,
     threshold_equiv: pd.DataFrame | None = None,
+    shape_texture_df: pd.DataFrame | None = None,
+    patch_attrs: pd.DataFrame | None = None,
+    seg_methods_df: pd.DataFrame | None = None,
+    otsu_impl_df: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     p6 = pair_df.set_index("pair_id").loc["P6"]
     p7 = pair_df.set_index("pair_id").loc["P7"]
@@ -496,6 +653,43 @@ def build_analysis_summary(
                 f"{row['valid_share_within_3500m_pct']:.1f}% dari hot mentah di r3,5 km")
     add("SWIR", "Hot valid 21 Okt 2026 (seluruh AOI)", int(swir_df.loc[swir_df["scene_date"].astype(str) == "2026-10-21", "b12_hot_cloud_valid_px"].sum()), "px",
         "Hanya 11 px di antaranya berada dalam r3,5 km")
+
+    if shape_texture_df is not None and not shape_texture_df.empty:
+        st = shape_texture_df.set_index("feature")
+        add("Fitur patch P6", "Median compactness", float(st.loc["compactness", "median"]), "",
+            "Skala 0–1; 1 = paling kompak (dibatasi maksimum 1)")
+        add("Fitur patch P6", "Rata-rata compactness tertimbang luas", float(st.loc["compactness", "area_weighted_mean"]), "",
+            "Jauh di bawah mean biasa karena didominasi patch besar")
+        add("Fitur patch P6", "Median eccentricity", float(st.loc["eccentricity", "median"]), "",
+            "0 = bulat, 1 = memanjang")
+        add("Fitur patch P6", "Median perimeter patch", float(st.loc["perimeter_m", "median"]), "m", "")
+        add("Fitur patch P6", "Median GLCM homogeneity", float(st.loc["glcm_homogeneity", "median"]), "",
+            "GLCM bounding box dNDVI terkuantisasi 32 level")
+        add("Fitur patch P6", "Median GLCM contrast", float(st.loc["glcm_contrast", "median"]), "", "")
+    if patch_attrs is not None and not patch_attrs.empty:
+        add("Fitur patch P6", "Patch compactness ≥ 0,5", f"{100.0 * float((patch_attrs['compactness'] >= 0.5).mean()):.2f}%", "",
+            f"{int((patch_attrs['compactness'] >= 0.5).sum())} dari {len(patch_attrs)} patch")
+        small = patch_attrs.loc[patch_attrs["patch_area_ha"] < 1.0, "compactness"]
+        large = patch_attrs.loc[patch_attrs["patch_area_ha"] >= 1.0, "compactness"]
+        add("Fitur patch P6", "Median compactness patch < 1 ha", float(small.median()) if len(small) else None, "",
+            f"{len(small)} patch")
+        add("Fitur patch P6", "Median compactness patch ≥ 1 ha", float(large.median()) if len(large) else None, "",
+            f"{len(large)} patch")
+        add("Fitur patch P6", "Spearman compactness vs eccentricity",
+            float(patch_attrs[["compactness", "eccentricity"]].corr(method="spearman").iloc[0, 1]), "",
+            "Kedua fitur mengukur aspek bentuk berbeda")
+
+    if seg_methods_df is not None and not seg_methods_df.empty:
+        km = seg_methods_df.loc[seg_methods_df["method"].str.startswith("K-Means")].iloc[0]
+        adp = seg_methods_df.loc[seg_methods_df["method"].str.startswith("Adaptive")].iloc[0]
+        add("Segmentasi", "K-Means 1-D (k=2) luas", float(km["damaged_area_ha"]), "ha",
+            f"{int(km['object_count'])} objek; IoU vs Otsu {km['iou_vs_otsu']:.3f}; Dice {km['dice_vs_otsu']:.3f}")
+        add("Segmentasi", "Adaptive threshold luas", float(adp["damaged_area_ha"]), "ha",
+            f"{int(adp['object_count'])} objek; IoU vs Otsu {adp['iou_vs_otsu']:.3f}; Dice {adp['dice_vs_otsu']:.3f}")
+    if otsu_impl_df is not None and not otsu_impl_df.empty:
+        cv = otsu_impl_df.loc[otsu_impl_df["method"].str.startswith("cv2")].iloc[0]
+        add("Segmentasi", "Selisih ambang Otsu OpenCV uint8 vs skimage", float(cv["diff_vs_skimage"]), "dNDVI",
+            f"IoU {cv['iou_vs_skimage']:.3f}; Otsu manual identik dengan skimage")
 
     add("Evaluasi", "Jumlah titik ground truth", gt_count, "titik", "Terstratifikasi; label manual belum diisi")
     add("Evaluasi", "Metrik akurasi", "belum tersedia", "", "Menunggu label manual 0/1/2")
@@ -907,6 +1101,118 @@ def evaluate_ground_truth(samples: pd.DataFrame, out_dir: Path) -> tuple[pd.Data
     return metrics, cm_path
 
 
+def plot_patch_shape_texture(attrs: pd.DataFrame, out_path: Path) -> Path:
+    area = attrs["patch_area_ha"].to_numpy(dtype=np.float64)
+    log_area = np.log10(np.clip(area, 1e-4, None))
+    small = area < 1.0
+    large = ~small
+    fig, axes = plt.subplots(2, 2, figsize=(12.5, 8.8))
+
+    for ax, col, ylabel, title in (
+        (axes[0, 0], "compactness", "Compactness (0–1)", "Compactness vs luas patch"),
+        (axes[0, 1], "eccentricity", "Eccentricity (0–1)", "Eccentricity vs luas patch"),
+    ):
+        ax.scatter(log_area[small], attrs[col].to_numpy()[small], s=12, alpha=0.45,
+                   color="#4C72B0", label=f"< 1 ha (n={int(small.sum())})")
+        ax.scatter(log_area[large], attrs[col].to_numpy()[large], s=26, alpha=0.85,
+                   color="#DD8452", label=f"≥ 1 ha (n={int(large.sum())})")
+        ax.set_xlabel("log10 luas patch (ha)")
+        ax.set_ylabel(ylabel)
+        ax.set_title(title)
+        ax.grid(alpha=0.25)
+        ax.legend(fontsize=8)
+
+    ax = axes[1, 0]
+    bins = np.linspace(0.0, 1.0, 26)
+    ax.hist(attrs.loc[small, "compactness"], bins=bins, density=True, histtype="stepfilled",
+            alpha=0.45, color="#4C72B0", label="< 1 ha")
+    ax.hist(attrs.loc[large, "compactness"], bins=bins, density=True, histtype="stepfilled",
+            alpha=0.45, color="#DD8452", label="≥ 1 ha")
+    ax.set_xlabel("Compactness")
+    ax.set_ylabel("Kepadatan")
+    ax.set_title("Distribusi compactness per kelompok ukuran")
+    ax.grid(alpha=0.25)
+    ax.legend(fontsize=8)
+
+    ax = axes[1, 1]
+    x = np.arange(2)
+    width = 0.36
+    unweighted = [
+        float(attrs["compactness"].mean()),
+        float(attrs["eccentricity"].mean()),
+    ]
+    area_weights = area / area.sum() if area.sum() else np.zeros_like(area)
+    weighted = [
+        float(np.nansum(attrs["compactness"].to_numpy(dtype=np.float64) * area_weights)),
+        float(np.nansum(attrs["eccentricity"].to_numpy(dtype=np.float64) * area_weights)),
+    ]
+    b1 = ax.bar(x - width / 2, unweighted, width, color="#4C72B0", label="Rata-rata biasa")
+    b2 = ax.bar(x + width / 2, weighted, width, color="#DD8452", label="Rata-rata tertimbang luas")
+    for bars in (b1, b2):
+        for bar in bars:
+            ax.annotate(f"{bar.get_height():.3f}", (bar.get_x() + bar.get_width() / 2.0, bar.get_height()),
+                        textcoords="offset points", xytext=(0, 4), ha="center", fontsize=8)
+    ax.set_xticks(x, ["Compactness", "Eccentricity"])
+    ax.set_ylim(0, 1.05)
+    ax.set_ylabel("Nilai rata-rata")
+    ax.set_title("Rata-rata biasa vs tertimbang luas")
+    ax.grid(axis="y", alpha=0.25)
+    ax.legend(fontsize=8)
+
+    fig.suptitle("Fitur bentuk patch kerusakan vegetasi — P6 (821 patch)", fontsize=12, fontweight="bold")
+    fig.tight_layout()
+    fig.savefig(out_path, dpi=200, bbox_inches="tight")
+    plt.close(fig)
+    return out_path
+
+
+def plot_segmentation_method_comparison(
+    methods_df: pd.DataFrame,
+    otsu_impl_df: pd.DataFrame,
+    out_path: Path,
+) -> Path:
+    fig, axes = plt.subplots(1, 2, figsize=(13, 5.2))
+    colors = ["#D62728", "#1F77B4", "#FF7F0E"]
+
+    ax = axes[0]
+    labels = ["Otsu", "K-Means 1-D", "Adaptive"]
+    areas = methods_df["damaged_area_ha"].to_numpy(dtype=np.float64)
+    bars = ax.bar(labels, areas, color=colors, width=0.55)
+    for bar, (_, row) in zip(bars, methods_df.iterrows()):
+        ax.annotate(
+            f"{row['damaged_area_ha']:.1f} ha\n{int(row['object_count'])} objek\nIoU {row['iou_vs_otsu']:.3f}",
+            (bar.get_x() + bar.get_width() / 2.0, bar.get_height()),
+            textcoords="offset points", xytext=(0, 4), ha="center", va="bottom", fontsize=8,
+        )
+    ax.set_ylabel("Luas terdampak (ha)")
+    ax.set_ylim(0, areas.max() * 1.32 if areas.max() > 0 else 1.0)
+    ax.set_title("Luas kerusakan per metode segmentasi (P6)")
+    ax.grid(axis="y", alpha=0.25)
+
+    ax = axes[1]
+    impl_labels = ["skimage", "Otsu manual", "OpenCV uint8"]
+    thresholds = otsu_impl_df["threshold_abs_dndvi"].to_numpy(dtype=np.float64)
+    bars = ax.bar(impl_labels, thresholds, color=["#4C72B0", "#55A868", "#C44E52"], width=0.55)
+    for bar, (_, row) in zip(bars, otsu_impl_df.iterrows()):
+        ax.annotate(
+            f"{row['threshold_abs_dndvi']:.6f}\nIoU {row['iou_vs_skimage']:.3f}",
+            (bar.get_x() + bar.get_width() / 2.0, bar.get_height()),
+            textcoords="offset points", xytext=(0, 4), ha="center", va="bottom", fontsize=8,
+        )
+    lo = max(0.0, thresholds.min() - 0.004)
+    hi = thresholds.max() + 0.004
+    ax.set_ylim(lo, hi)
+    ax.set_ylabel("Ambang Otsu |dNDVI|")
+    ax.set_title("Kesetaraan implementasi Otsu")
+    ax.grid(axis="y", alpha=0.25)
+
+    fig.suptitle("Perbandingan metode segmentasi kerusakan vegetasi — P6", fontsize=12, fontweight="bold")
+    fig.tight_layout()
+    fig.savefig(out_path, dpi=200, bbox_inches="tight")
+    plt.close(fig)
+    return out_path
+
+
 def run_all(write: bool = True) -> dict[str, object]:
     ensure_dirs()
     arrays = load_arrays()
@@ -942,8 +1248,16 @@ def run_all(write: bool = True) -> dict[str, object]:
         ]
     )
     samples = sample_ground_truth(arrays, grid)
+    patch_attrs = extended_patch_attributes(arrays, tables["03_damage_patches_p6"])
+    shape_texture_df = patch_shape_texture_summary(patch_attrs)
+    seg_methods_df, otsu_impl_df, _seg_masks = segmentation_method_comparison(arrays)
+    landsat_df = landsat_summary(tables)
     summary_df = build_analysis_summary(
-        tables, pair_df, threshold_df, swir_df, len(samples), threshold_equiv
+        tables, pair_df, threshold_df, swir_df, len(samples), threshold_equiv,
+        shape_texture_df=shape_texture_df,
+        patch_attrs=patch_attrs,
+        seg_methods_df=seg_methods_df,
+        otsu_impl_df=otsu_impl_df,
     )
 
     paths: dict[str, Path] = {}
@@ -960,6 +1274,12 @@ def run_all(write: bool = True) -> dict[str, object]:
         swir_df.to_csv(ANALYSIS_TABLES / "09_swir_validity_summary.csv", index=False)
         pif_df.to_csv(ANALYSIS_TABLES / "10_pif_summary.csv", index=False)
         samples.to_csv(ANALYSIS_TABLES / "11_ground_truth_samples.csv", index=False)
+        patch_attrs.to_csv(ANALYSIS_TABLES / "13_patch_attributes_p6.csv", index=False)
+        shape_texture_df.to_csv(ANALYSIS_TABLES / "14_patch_shape_texture_summary_p6.csv", index=False)
+        seg_methods_df.to_csv(ANALYSIS_TABLES / "15_segmentation_method_comparison_p6.csv", index=False)
+        otsu_impl_df.to_csv(ANALYSIS_TABLES / "16_otsu_implementation_equivalence_p6.csv", index=False)
+        if landsat_df is not None:
+            landsat_df.to_csv(ANALYSIS_TABLES / "17_landsat_comparison_summary.csv", index=False)
         paths["threshold"] = plot_threshold_sensitivity(threshold_df, ANALYSIS_FIGURES / "01_threshold_sensitivity.png")
         paths["patch_size"] = plot_patch_size_distribution(
             tables["03_damage_patches_p6"], tables["03_damage_patches_p7"],
@@ -969,6 +1289,10 @@ def run_all(write: bool = True) -> dict[str, object]:
         paths["swir"] = plot_swir_validity(swir_df, ANALYSIS_FIGURES / "04_swir_validity.png")
         paths["pif"] = plot_pif_rmse(tables, ANALYSIS_FIGURES / "05_pif_rmse.png")
         paths["gt_map"] = plot_ground_truth_map(arrays, grid, samples, ANALYSIS_FIGURES / "06_ground_truth_sample_map.png")
+        paths["patch_shape_texture"] = plot_patch_shape_texture(patch_attrs, ANALYSIS_FIGURES / "08_patch_shape_texture.png")
+        paths["segmentation_methods"] = plot_segmentation_method_comparison(
+            seg_methods_df, otsu_impl_df, ANALYSIS_FIGURES / "09_segmentation_method_comparison.png"
+        )
         metrics, cm_path = evaluate_ground_truth(samples, ANALYSIS_TABLES)
         if metrics is not None:
             paths["gt_metrics"] = ANALYSIS_TABLES / "12_ground_truth_evaluation.csv"
@@ -990,6 +1314,11 @@ def run_all(write: bool = True) -> dict[str, object]:
         "pif": pif_df,
         "samples": samples,
         "summary": summary_df,
+        "patch_attributes": patch_attrs,
+        "shape_texture": shape_texture_df,
+        "segmentation_methods": seg_methods_df,
+        "otsu_implementations": otsu_impl_df,
+        "landsat": landsat_df,
         "paths": paths,
     }
 
